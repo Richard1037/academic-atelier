@@ -1,0 +1,81 @@
+{
+  "version": 2,
+  "subjects": {
+    "am": {
+      "schedule_checks": {},
+      "problem_status": {},
+      "problem_notes": {},
+      "module_mastery": {
+        "M1": 75,
+        "M2": 65,
+        "M3": 65,
+        "M4": 60,
+        "M5": 50,
+        "M6": 30
+      },
+      "mock_scores": [
+        {
+          "id": "M1",
+          "name": "高数全真模拟卷 M1",
+          "date": "12/24",
+          "score": null,
+          "note": ""
+        },
+        {
+          "id": "M2",
+          "name": "高数全真模拟卷 M2",
+          "date": "12/25",
+          "score": null,
+          "note": ""
+        },
+        {
+          "id": "M3",
+          "name": "高数全真模拟卷 M3",
+          "date": "12/26",
+          "score": null,
+          "note": ""
+        }
+      ]
+    },
+    "la": {
+      "schedule_checks": {
+        "12/08": true,
+        "12/09": true,
+        "12/10": true
+      },
+      "problem_status": {},
+      "problem_notes": {},
+      "module_mastery": {
+        "M1": 75,
+        "M2": 65,
+        "M3": 60,
+        "M4": 60,
+        "M5": 40
+      },
+      "mock_scores": [
+        {
+          "id": "F1",
+          "name": "全真模拟卷 F1",
+          "date": "12/31",
+          "score": null,
+          "note": ""
+        },
+        {
+          "id": "F2",
+          "name": "全真模拟卷 F2",
+          "date": "01/01",
+          "score": null,
+          "note": ""
+        },
+        {
+          "id": "F3",
+          "name": "全真模拟卷 F3",
+          "date": "01/02",
+          "score": null,
+          "note": ""
+        }
+      ]
+    }
+  },
+  "updated_at": "2026-12-11 17:43:38"
+}
