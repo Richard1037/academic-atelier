@@ -227,9 +227,18 @@
     }
   }
 
+  const COURSE_REPO_BLOB = "https://github.com/Richard1037/Course-Resources/blob/main";
+  const COURSE_REPO_DIR = { am: "advanced-mathematics", la: "linear-algebra" };
+
+  function buildCoursePdfUrl(subjId, relpath) {
+    const dir = COURSE_REPO_DIR[subjId] || "linear-algebra";
+    const encoded = String(relpath).split("/").map(encodeURIComponent).join("/");
+    return `${COURSE_REPO_BLOB}/${dir}/${encoded}`;
+  }
+
   window.openSlidePreview = (subjId, relpath) => {
     if (IS_STATIC) {
-      showToast("Local PDF files require running server.py locally");
+      window.open(buildCoursePdfUrl(subjId, relpath), "_blank", "noopener,noreferrer");
       return;
     }
     window.open(`/files/${subjId}/${encodeURI(relpath)}`, "_blank");
@@ -237,7 +246,7 @@
 
   window.openSlideNative = async (subjId, relpath) => {
     if (IS_STATIC) {
-      showToast("Local PDF files require running server.py locally");
+      window.open(buildCoursePdfUrl(subjId, relpath), "_blank", "noopener,noreferrer");
       return;
     }
     const res = await apiPost("/api/open-file", { subject: subjId, relpath });
