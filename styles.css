@@ -1314,3 +1314,40 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Direct Problem Jump & Subset Banner */
+.action-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+
+.subset-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  border: 1px solid rgba(36, 81, 230, 0.2);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+[data-theme="dark"] .subset-banner {
+  border-color: rgba(91, 130, 255, 0.25);
+}
+
+.prob-card.prob-flash {
+  animation: probFlash 1.4s var(--ease-out);
+}
+
+@keyframes probFlash {
+  0% { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  100% { border-color: var(--border); box-shadow: none; }
+}

@@ -10,6 +10,7 @@
   let notesSubject = activeSubject;
   let wordpulseLoaded = false;
   let IS_STATIC = false;
+  let pracIdFilter = null;
   const STATIC_LS_KEY = "aa_static_progress_v1";
 
   const $ = (sel) => document.querySelector(sel);
@@ -294,6 +295,94 @@
     return matched;
   }
 
+  function extractDayActions(subjId, day) {
+    const S = STATE?.subjects?.[subjId];
+    if (!S || !day?.task) return null;
+    const validIds = new Set((S.problems || []).map(p => p.id));
+    const found = [];
+    const rangeRe = /T(\d+)\s*[–\-~]\s*T?(\d+)/gi;
+    let m;
+    while ((m = rangeRe.exec(day.task)) !== null) {
+      const a = Number(m[1]);
+      const b = Number(m[2]);
+      if (a <= b && b - a <= 30) {
+        for (let i = a; i <= b; i++) {
+          const id = `T${i}`;
+          if (validIds.has(id) && !found.includes(id)) found.push(id);
+        }
+      }
+    }
+    if (found.length === 0) {
+      const singleRe = /\bT(\d+)\b/g;
+      while ((m = singleRe.exec(day.task)) !== null) {
+        const id = `T${m[1]}`;
+        if (validIds.has(id) && !found.includes(id)) found.push(id);
+      }
+    }
+    if (found.length > 0) {
+      const span = found.length > 1 ? `${found[0]}–${found[found.length - 1]}` : found[0];
+      return { type: "problems", ids: found, span, label: `去做 ${span} →` };
+    }
+    if (/错题/.test(day.task)) {
+      return { type: "errors", label: "错题复盘 →" };
+    }
+    if (/notes_core\.md/i.test(day.task)) {
+      return { type: "notes", label: "核心提纲 →" };
+    }
+    return null;
+  }
+
+  function renderDayActionBtn(subjId, day, sizeCls = "btn-xs") {
+    const act = extractDayActions(subjId, day);
+    if (!act) return "";
+    if (act.type === "problems") {
+      return `<button type="button" class="btn btn-primary ${sizeCls}" onclick="jumpToDayProblems('${subjId}', '${act.ids.join(",")}', '${escapeHtml(act.span)}')">${escapeHtml(act.label)}</button>`;
+    }
+    if (act.type === "errors") {
+      return `<button type="button" class="btn btn-primary ${sizeCls}" onclick="jumpToDayErrors('${subjId}')">${escapeHtml(act.label)}</button>`;
+    }
+    if (act.type === "notes") {
+      return `<button type="button" class="btn btn-primary ${sizeCls}" onclick="openDayNotes('${subjId}')">${escapeHtml(act.label)}</button>`;
+    }
+    return "";
+  }
+
+  window.jumpToDayProblems = (subjId, idsCsv, label) => {
+    activeSubject = subjId;
+    localStorage.setItem("fc26_subject", subjId);
+    const ids = idsCsv.split(",").filter(Boolean);
+    pracIdFilter = { subjId, ids, label };
+    if ($("#pracModFilter")) $("#pracModFilter").value = "all";
+    if ($("#pracStatusFilter")) $("#pracStatusFilter").value = "all";
+    switchTab("practice");
+    renderAll();
+    setTimeout(() => {
+      const card = document.querySelector(`.prob-card[data-id="${ids[0]}"]`);
+      if (card) {
+        card.scrollIntoView({ behavior: "smooth", block: "center" });
+        card.classList.add("prob-flash");
+      }
+    }, 80);
+  };
+
+  window.clearPracSubset = () => {
+    pracIdFilter = null;
+    renderProblems();
+  };
+
+  window.jumpToDayErrors = (subjId) => {
+    activeSubject = subjId;
+    localStorage.setItem("fc26_subject", subjId);
+    switchTab("analytics");
+    renderAll();
+  };
+
+  window.openDayNotes = async (subjId) => {
+    $("#notesDrawer").classList.add("open");
+    $("#notesBackdrop").classList.add("open");
+    await loadNotesDrawer(subjId);
+  };
+
   const SUBJ_EN = {
     am: { name: "Calculus I", short: "Calculus I", formula: "∫ f(x) dx" },
     la: { name: "Linear Algebra I", short: "Linear Algebra I", formula: "Av = λv" },
@@ -434,6 +523,7 @@
           </article>
         `;
       }
+      const actionBtn = renderDayActionBtn(sid, day, "btn-xs");
       const matched = matchSlidesForDay(sid, day).slice(0, 4);
       const slideBtns = matched.map(s =>
         `<button type="button" class="btn btn-ghost btn-xs" onclick="openSlidePreview('${sid}', '${s.relpath}')">${escapeHtml(s.label)}</button>`
@@ -452,7 +542,7 @@
             <div class="dual-card-body math-content">${renderMd(day.task)}</div>
             <div class="formula-box">${meta.formula}</div>
           </div>
-          <div class="dual-card-slides">${slideBtns || `<span style="font-size:12px;color:var(--text-muted)">Materials: ${escapeHtml(day.materials)}</span>`}</div>
+          <div class="dual-card-slides">${actionBtn}${slideBtns || `<span style="font-size:12px;color:var(--text-muted)">Materials: ${escapeHtml(day.materials)}</span>`}</div>
           <div class="dual-card-actions">
             <button type="button" class="cta-full ${day.checked ? "cta-ok" : "cta-primary"}" onclick="toggleHomeCheck('${sid}', '${day.date}', ${!day.checked})">
               ${day.checked ? "✓ Completed (Click to Undo)" : "Mark Session Complete →"}
@@ -585,13 +675,15 @@
     bodyEl.innerHTML = renderMd(day.task) + `<div style="margin-top:8px;font-size:12.5px;color:var(--text-muted)">对应材料：${escapeHtml(day.materials)}</div>`;
     typesetMath(bodyEl);
 
+    const actionBtn = renderDayActionBtn(activeSubject, day, "btn-sm");
     const matched = matchSlidesForDay(activeSubject, day);
-    $("#todaySlides").innerHTML = matched.length
+    const slidesHtml = matched.length
       ? matched.map(s => `
           <button class="btn btn-ghost btn-sm" onclick="openSlidePreview('${activeSubject}', '${s.relpath}')">📄 预览 ${escapeHtml(s.label)} 课件</button>
           <button class="btn btn-ghost btn-xs" onclick="openSlideNative('${activeSubject}', '${s.relpath}')" title="用系统默认软件打开">↗</button>
         `).join("")
       : `<span style="font-size:12.5px;color:var(--text-muted)">当日无特定关联课件，可打开左侧「核心提纲速查」复习。</span>`;
+    $("#todaySlides").innerHTML = actionBtn + slidesHtml;
 
     const btn = $("#btnToggleToday");
     btn.textContent = day.checked ? "✓ 已完成当日打卡（点击取消）" : "标记当日已完成";
@@ -657,16 +749,20 @@
 
     const tbody = $("#scheduleTableBody");
     tbody.innerHTML = rows.map(d => {
+      const actionBtn = renderDayActionBtn(activeSubject, d, "btn-xs");
       const links = matchSlidesForDay(activeSubject, d).slice(0, 4).map(s =>
         `<button class="btn btn-ghost btn-xs" onclick="openSlidePreview('${activeSubject}', '${s.relpath}')">${escapeHtml(s.label)}</button>`
       ).join(" ");
+      const cellContent = actionBtn || links
+        ? `<div class="action-stack">${actionBtn}${links}</div>`
+        : '<span style="font-size:12px;color:var(--text-muted)">—</span>';
       return `
         <tr class="${d.checked ? "done-row" : ""}">
           <td><input type="checkbox" class="chk-box" data-date="${d.date}" ${d.checked ? "checked" : ""}></td>
           <td><strong>${d.date}</strong><br><span style="font-size:12px;color:var(--text-muted)">${d.weekday}</span></td>
           <td><span class="badge p${d.phase}">阶段${d.phase}</span><br><span style="font-size:11.5px;color:var(--text-muted)">${d.budget}</span></td>
           <td class="math-cell">${renderMd(d.task)}</td>
-          <td>${links || '<span style="font-size:12px;color:var(--text-muted)">—</span>'}</td>
+          <td>${cellContent}</td>
         </tr>
       `;
     }).join("");
@@ -752,8 +848,24 @@
     const pStatus = S.progress.problem_status || {};
     const pNotes = S.progress.problem_notes || {};
 
+    const hasSubset = pracIdFilter && pracIdFilter.subjId === activeSubject && Array.isArray(pracIdFilter.ids) && pracIdFilter.ids.length > 0;
+    const bannerEl = $("#pracSubsetBanner");
+    if (bannerEl) {
+      if (hasSubset) {
+        bannerEl.style.display = "flex";
+        bannerEl.innerHTML = `
+          <span>Focused on ${escapeHtml(pracIdFilter.label)} (${pracIdFilter.ids.length} problems)</span>
+          <button type="button" class="btn btn-ghost btn-xs" onclick="clearPracSubset()">Show All Problems</button>
+        `;
+      } else {
+        bannerEl.style.display = "none";
+        bannerEl.innerHTML = "";
+      }
+    }
+
     const filtered = S.problems.filter(p => {
       const st = pStatus[p.id] || "todo";
+      if (hasSubset && !pracIdFilter.ids.includes(p.id)) return false;
       if (modF !== "all" && p.module !== modF) return false;
       if (stF !== "all" && st !== stF) return false;
       return true;
@@ -1083,8 +1195,8 @@
       });
     });
 
-    $("#pracModFilter").addEventListener("change", renderProblems);
-    $("#pracStatusFilter").addEventListener("change", renderProblems);
+    $("#pracModFilter").addEventListener("change", () => { pracIdFilter = null; renderProblems(); });
+    $("#pracStatusFilter").addEventListener("change", () => { pracIdFilter = null; renderProblems(); });
     $("#btnToggleAllSol").addEventListener("click", () => {
       allSolOpen = !allSolOpen;
       renderProblems();
