@@ -12,12 +12,13 @@
   let IS_STATIC = false;
   let pracIdFilter = null;
   let sessionState = null;
-  let sessionReturnTab = "home";
-  const navStack = [];
-  const MAX_NAV_STACK = 30;
   let isRestoringNav = false;
   const NOTES_CACHE = {};
   const STATIC_LS_KEY = "aa_static_progress_v1";
+
+  if ("scrollRestoration" in history) {
+    history.scrollRestoration = "manual";
+  }
 
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -482,67 +483,88 @@
     });
   }
 
-  function captureNavSnapshot() {
+  function buildHashFromState(snap) {
+    const tab = snap?.tab || "home";
+    if (tab === "home") return "#/home";
+    if (tab === "english") return "#/english";
+    if (tab === "politics") return "#/politics";
+    if (tab === "session") {
+      const subj = snap.sessionState?.subjId || snap.subject || "am";
+      const dateSlug = String(snap.sessionState?.date || "").replace("/", "-");
+      return dateSlug ? `#/${subj}/session/${dateSlug}` : `#/${subj}/overview`;
+    }
+    return `#/${snap.subject || "am"}/${tab}`;
+  }
+
+  function parseHashRoute(hash) {
+    const raw = String(hash || "").replace(/^#\/?/, "").trim();
+    if (!raw) return { aaNav: true, tab: "home", scrollY: 0 };
+    const parts = raw.split("/").filter(Boolean);
+    if (parts[0] === "home") return { aaNav: true, tab: "home", scrollY: 0 };
+    if (parts[0] === "english") return { aaNav: true, tab: "english", scrollY: 0 };
+    if (parts[0] === "politics") return { aaNav: true, tab: "politics", scrollY: 0 };
+    const subj = parts[0];
+    if (subj === "am" || subj === "la") {
+      if (parts[1] === "session" && parts[2]) {
+        const dateKey = parts[2].replace("-", "/");
+        const sched = STATE?.subjects?.[subj]?.schedule || [];
+        const day = sched.find(d => d.date === dateKey) || sched[0];
+        if (day) {
+          return {
+            aaNav: true,
+            tab: "session",
+            subject: subj,
+            selectedDates: { ...selectedDates, [subj]: day.date },
+            sessionState: { subjId: subj, date: day.date, notesCollapsed: false, solOpen: false },
+            scrollY: 0,
+          };
+        }
+      }
+      if (["overview", "daily", "practice", "analytics"].includes(parts[1])) {
+        return { aaNav: true, tab: parts[1], subject: subj, scrollY: 0 };
+      }
+      return { aaNav: true, tab: "overview", subject: subj, scrollY: 0 };
+    }
+    return { aaNav: true, tab: "home", scrollY: 0 };
+  }
+
+  function captureNavSnapshot(scrollOverride) {
     return {
+      aaNav: true,
       tab: activeTab,
       subject: activeSubject,
       homeSelectedDate,
       selectedDates: { ...selectedDates },
       scheduleFilter,
       slideFilter,
+      pracModFilter: $("#pracModFilter")?.value || "all",
+      pracStatusFilter: $("#pracStatusFilter")?.value || "all",
       pracIdFilter: pracIdFilter ? { ...pracIdFilter, ids: [...pracIdFilter.ids] } : null,
       sessionState: sessionState ? { ...sessionState } : null,
-      scrollY: window.scrollY || 0,
+      scrollY: scrollOverride !== undefined ? scrollOverride : (window.scrollY || 0),
     };
   }
 
-  function describeNavSnapshot(snap) {
-    if (!snap) return "Home Overview";
-    const subj = enName(snap.subject);
-    const map = {
-      home: "Home Overview",
-      overview: `${subj} · Timeline`,
-      daily: `${subj} · Daily Check-in`,
-      practice: `${subj} · Practice`,
-      analytics: `${subj} · Analytics`,
-      english: "WordPulse",
-      politics: "Politics",
-      session: `${subj} · ${snap.sessionState?.date || "Session"}`,
-    };
-    return map[snap.tab] || "Home Overview";
-  }
-
-  function pushNavSnapshot() {
-    if (isRestoringNav || !STATE) return;
-    const snap = captureNavSnapshot();
-    const top = navStack[navStack.length - 1];
-    if (
-      top &&
-      top.tab === snap.tab &&
-      top.subject === snap.subject &&
-      (top.sessionState?.date || null) === (snap.sessionState?.date || null)
-    ) {
-      top.scrollY = snap.scrollY;
-      return;
-    }
-    navStack.push(snap);
-    if (navStack.length > MAX_NAV_STACK) navStack.shift();
+  function replaceCurrentHistoryState(scrollOverride) {
+    if (!STATE || isRestoringNav) return;
+    const snap = captureNavSnapshot(scrollOverride);
+    const hash = buildHashFromState(snap);
     try {
-      history.pushState({ aaNav: navStack.length }, "");
+      history.replaceState(snap, "", hash);
     } catch {}
-    updateBackButtons();
   }
 
-  function updateBackButtons() {
-    const btn = $("#btnNavBack");
-    if (!btn) return;
-    const prev = navStack[navStack.length - 1];
-    if (!prev || activeTab === "session") {
-      btn.style.display = "none";
-      return;
-    }
-    btn.style.display = "inline-flex";
-    btn.textContent = `← Back to ${describeNavSnapshot(prev)}`;
+  function pushCurrentHistoryState(scrollOverride = 0) {
+    if (!STATE || isRestoringNav) return;
+    const snap = captureNavSnapshot(scrollOverride);
+    const hash = buildHashFromState(snap);
+    try {
+      if (window.location.hash === hash) {
+        history.replaceState(snap, "", hash);
+      } else {
+        history.pushState(snap, "", hash);
+      }
+    } catch {}
   }
 
   async function restoreNavSnapshot(snap) {
@@ -561,33 +583,32 @@
       sessionState = snap.sessionState ? { ...snap.sessionState } : null;
 
       $$("#scheduleFilters .chip").forEach(ch => ch.classList.toggle("active", ch.dataset.filter === scheduleFilter));
+      renderPracticeModuleOptions();
+      if ($("#pracModFilter")) {
+        const modVal = snap.pracModFilter || "all";
+        $("#pracModFilter").value = Array.from($("#pracModFilter").options).some(o => o.value === modVal) ? modVal : "all";
+      }
+      if ($("#pracStatusFilter")) {
+        $("#pracStatusFilter").value = snap.pracStatusFilter || "all";
+      }
+
       switchTab(snap.tab || "home", { recordHistory: false });
       renderAll();
       if (snap.tab === "session" && sessionState) {
         await renderStudySession();
       }
       requestAnimationFrame(() => {
-        window.scrollTo({ top: snap.scrollY || 0, behavior: "instant" });
+        requestAnimationFrame(() => {
+          window.scrollTo(0, snap.scrollY || 0);
+        });
       });
     } finally {
       isRestoringNav = false;
-      updateBackButtons();
     }
   }
 
-  window.goBackState = async () => {
-    if (navStack.length > 0) {
-      const prev = navStack.pop();
-      await restoreNavSnapshot(prev);
-      return;
-    }
-    switchTab("home", { recordHistory: false });
-    renderAll();
-  };
-
   window.openStudySession = async (subjId, dateKey) => {
-    pushNavSnapshot();
-    if (activeTab !== "session") sessionReturnTab = activeTab;
+    replaceCurrentHistoryState();
     activeSubject = subjId;
     localStorage.setItem("fc26_subject", subjId);
     selectedDates[subjId] = dateKey;
@@ -595,10 +616,9 @@
     switchTab("session", { recordHistory: false });
     renderAll();
     await renderStudySession();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo(0, 0);
+    pushCurrentHistoryState(0);
   };
-
-  window.exitStudySession = () => window.goBackState();
 
   window.toggleSessionCheck = async (subjId, dateKey, nextVal) => {
     await saveProgress(subjId, { schedule_checks: { [dateKey]: nextVal } }, `${enName(subjId)} ${dateKey} ${nextVal ? "checked" : "unchecked"}`);
@@ -619,12 +639,10 @@
       `<button type="button" class="btn btn-ghost btn-xs" onclick="openSlidePreview('${subjId}', '${s.relpath}')">📄 ${escapeHtml(s.label)}</button>`
     ).join("");
 
-    const prevLabel = navStack.length ? describeNavSnapshot(navStack[navStack.length - 1]) : "Home Overview";
     const hdr = $("#sessionHeader");
     hdr.innerHTML = `
       <div class="session-bar">
         <div class="session-bar-left">
-          <button type="button" class="btn btn-ghost btn-sm" onclick="goBackState()">← Back to ${escapeHtml(prevLabel)}</button>
           <span class="badge p${day.phase}">PHASE 0${day.phase}</span>
           <strong>${meta.name} · ${day.date} (${day.weekday})</strong>
           <span style="font-size:12.5px;color:var(--text-muted)">${escapeHtml(day.budget)}</span>
@@ -787,13 +805,15 @@
     }
     if (subjKey === "am" || subjKey === "la") {
       if (subjKey === activeSubject && !["home", "english", "politics", "session"].includes(activeTab)) return;
-      pushNavSnapshot();
+      replaceCurrentHistoryState();
       activeSubject = subjKey;
       localStorage.setItem("fc26_subject", subjKey);
       if (["home", "english", "politics", "session"].includes(activeTab)) {
         switchTab("overview", { recordHistory: false });
       }
       renderAll();
+      window.scrollTo(0, 0);
+      pushCurrentHistoryState(0);
     }
   };
 
@@ -917,11 +937,13 @@
   };
 
   window.enterSubject = (sid, tabName) => {
-    pushNavSnapshot();
+    replaceCurrentHistoryState();
     activeSubject = sid;
     localStorage.setItem("fc26_subject", sid);
     switchTab(tabName || "overview", { recordHistory: false });
     renderAll();
+    window.scrollTo(0, 0);
+    pushCurrentHistoryState(0);
   };
 
   /* ========== Subject Views ========== */
@@ -1065,6 +1087,7 @@
         renderDaySelector();
         renderTodayFocus();
         renderTimeline();
+        replaceCurrentHistoryState();
       });
     });
   }
@@ -1120,6 +1143,7 @@
       ch.addEventListener("click", () => {
         slideFilter = ch.dataset.mod;
         renderSlides();
+        replaceCurrentHistoryState();
       });
     });
   }
@@ -1306,12 +1330,13 @@
   }
 
   window.jumpToProblem = (pid) => {
-    pushNavSnapshot();
+    replaceCurrentHistoryState();
     pracIdFilter = null;
     switchTab("practice", { recordHistory: false });
     $("#pracModFilter").value = "all";
     $("#pracStatusFilter").value = "all";
     renderProblems();
+    pushCurrentHistoryState(0);
     setTimeout(() => {
       const card = document.querySelector(`.prob-card[data-id="${pid}"]`);
       if (card) {
@@ -1344,14 +1369,18 @@
   }
 
   function switchTab(name, opts = {}) {
-    if (opts.recordHistory !== false && name !== activeTab) {
-      pushNavSnapshot();
+    if (opts.recordHistory !== false) {
+      if (name === activeTab) {
+        $("#sidebar")?.classList.remove("mobile-open");
+        $("#sbMobileBackdrop")?.classList.remove("open");
+        return;
+      }
+      replaceCurrentHistoryState();
     }
     activeTab = name;
     $$(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === name));
     $$(".tab-panel").forEach(p => p.classList.toggle("active", p.id === `tab-${name}`));
     updateTopHeader();
-    updateBackButtons();
     renderCountdown();
     renderGlobalExamStrip();
 
@@ -1362,6 +1391,11 @@
 
     $("#sidebar")?.classList.remove("mobile-open");
     $("#sbMobileBackdrop")?.classList.remove("open");
+
+    if (opts.recordHistory !== false) {
+      window.scrollTo(0, 0);
+      pushCurrentHistoryState(0);
+    }
   }
   window.switchTab = switchTab;
 
@@ -1420,7 +1454,15 @@
       if ($("#btnEnglishOpenTab")) $("#btnEnglishOpenTab").href = STATE.english.url;
       if ($("#btnEnglishRepo")) $("#btnEnglishRepo").href = STATE.english.repo;
     }
-    renderAll();
+    if (history.state && history.state.aaNav) {
+      await restoreNavSnapshot(history.state);
+    } else if (window.location.hash && window.location.hash !== "#") {
+      await restoreNavSnapshot(parseHashRoute(window.location.hash));
+      replaceCurrentHistoryState();
+    } else {
+      renderAll();
+      replaceCurrentHistoryState(0);
+    }
     if (toastMsg) showToast(toastMsg);
   }
 
@@ -1454,12 +1496,14 @@
     $("#homeDaySelector").addEventListener("change", (e) => {
       homeSelectedDate = e.target.value;
       renderHome();
+      replaceCurrentHistoryState();
     });
 
     $("#daySelector").addEventListener("change", (e) => {
       selectedDates[activeSubject] = e.target.value;
       renderTodayFocus();
       renderTimeline();
+      replaceCurrentHistoryState();
     });
 
     $("#btnToggleToday").addEventListener("click", async () => {
@@ -1477,11 +1521,12 @@
         ch.classList.add("active");
         scheduleFilter = ch.dataset.filter;
         renderScheduleTable();
+        replaceCurrentHistoryState();
       });
     });
 
-    $("#pracModFilter").addEventListener("change", () => { pracIdFilter = null; renderProblems(); });
-    $("#pracStatusFilter").addEventListener("change", () => { pracIdFilter = null; renderProblems(); });
+    $("#pracModFilter").addEventListener("change", () => { pracIdFilter = null; renderProblems(); replaceCurrentHistoryState(); });
+    $("#pracStatusFilter").addEventListener("change", () => { pracIdFilter = null; renderProblems(); replaceCurrentHistoryState(); });
     $("#btnToggleAllSol").addEventListener("click", () => {
       allSolOpen = !allSolOpen;
       renderProblems();
@@ -1492,6 +1537,7 @@
       sessionState.notesCollapsed = !sessionState.notesCollapsed;
       $("#sessionNotesBody")?.classList.toggle("collapsed", sessionState.notesCollapsed);
       $("#btnToggleSessionNotes").textContent = sessionState.notesCollapsed ? "Expand Summary" : "Collapse Summary";
+      replaceCurrentHistoryState();
     });
 
     $("#btnOpenFullNotes")?.addEventListener("click", async () => {
@@ -1504,6 +1550,7 @@
       if (!sessionState) return;
       sessionState.solOpen = !sessionState.solOpen;
       renderStudySession();
+      replaceCurrentHistoryState();
     });
 
     const closeNotes = () => {
@@ -1521,14 +1568,23 @@
     $("#btnCloseNotes").addEventListener("click", closeNotes);
     $("#notesBackdrop").addEventListener("click", closeNotes);
 
-    window.addEventListener("popstate", async () => {
+    let scrollTimer = null;
+    window.addEventListener("scroll", () => {
+      if (isRestoringNav || !STATE) return;
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(() => replaceCurrentHistoryState(), 150);
+    }, { passive: true });
+
+    window.addEventListener("popstate", async (e) => {
       if ($("#notesDrawer")?.classList.contains("open")) {
         closeNotes();
-        return;
       }
-      if (navStack.length > 0) {
-        const prev = navStack.pop();
-        await restoreNavSnapshot(prev);
+      if (!STATE) return;
+      if (e.state && e.state.aaNav) {
+        await restoreNavSnapshot(e.state);
+      } else {
+        await restoreNavSnapshot(parseHashRoute(window.location.hash));
+        replaceCurrentHistoryState();
       }
     });
 
@@ -1536,16 +1592,8 @@
       if (e.key !== "Escape") return;
       if ($("#notesDrawer")?.classList.contains("open")) {
         closeNotes();
-        return;
-      }
-      if (activeTab === "session" || navStack.length > 0) {
-        goBackState();
       }
     });
-
-    try {
-      history.replaceState({ aaNav: 0 }, "");
-    } catch {}
   }
 
   initSidebar();
