@@ -13,6 +13,9 @@
   let pracIdFilter = null;
   let sessionState = null;
   let sessionReturnTab = "home";
+  const navStack = [];
+  const MAX_NAV_STACK = 30;
+  let isRestoringNav = false;
   const NOTES_CACHE = {};
   const STATIC_LS_KEY = "aa_static_progress_v1";
 
@@ -479,22 +482,123 @@
     });
   }
 
+  function captureNavSnapshot() {
+    return {
+      tab: activeTab,
+      subject: activeSubject,
+      homeSelectedDate,
+      selectedDates: { ...selectedDates },
+      scheduleFilter,
+      slideFilter,
+      pracIdFilter: pracIdFilter ? { ...pracIdFilter, ids: [...pracIdFilter.ids] } : null,
+      sessionState: sessionState ? { ...sessionState } : null,
+      scrollY: window.scrollY || 0,
+    };
+  }
+
+  function describeNavSnapshot(snap) {
+    if (!snap) return "Home Overview";
+    const subj = enName(snap.subject);
+    const map = {
+      home: "Home Overview",
+      overview: `${subj} · Timeline`,
+      daily: `${subj} · Daily Check-in`,
+      practice: `${subj} · Practice`,
+      analytics: `${subj} · Analytics`,
+      english: "WordPulse",
+      politics: "Politics",
+      session: `${subj} · ${snap.sessionState?.date || "Session"}`,
+    };
+    return map[snap.tab] || "Home Overview";
+  }
+
+  function pushNavSnapshot() {
+    if (isRestoringNav || !STATE) return;
+    const snap = captureNavSnapshot();
+    const top = navStack[navStack.length - 1];
+    if (
+      top &&
+      top.tab === snap.tab &&
+      top.subject === snap.subject &&
+      (top.sessionState?.date || null) === (snap.sessionState?.date || null)
+    ) {
+      top.scrollY = snap.scrollY;
+      return;
+    }
+    navStack.push(snap);
+    if (navStack.length > MAX_NAV_STACK) navStack.shift();
+    try {
+      history.pushState({ aaNav: navStack.length }, "");
+    } catch {}
+    updateBackButtons();
+  }
+
+  function updateBackButtons() {
+    const btn = $("#btnNavBack");
+    if (!btn) return;
+    const prev = navStack[navStack.length - 1];
+    if (!prev || activeTab === "session") {
+      btn.style.display = "none";
+      return;
+    }
+    btn.style.display = "inline-flex";
+    btn.textContent = `← Back to ${describeNavSnapshot(prev)}`;
+  }
+
+  async function restoreNavSnapshot(snap) {
+    isRestoringNav = true;
+    try {
+      activeSubject = snap.subject || activeSubject;
+      localStorage.setItem("fc26_subject", activeSubject);
+      homeSelectedDate = snap.homeSelectedDate ?? homeSelectedDate;
+      if (snap.selectedDates) {
+        selectedDates.am = snap.selectedDates.am;
+        selectedDates.la = snap.selectedDates.la;
+      }
+      scheduleFilter = snap.scheduleFilter || "all";
+      slideFilter = snap.slideFilter || "all";
+      pracIdFilter = snap.pracIdFilter ? { ...snap.pracIdFilter, ids: [...snap.pracIdFilter.ids] } : null;
+      sessionState = snap.sessionState ? { ...snap.sessionState } : null;
+
+      $$("#scheduleFilters .chip").forEach(ch => ch.classList.toggle("active", ch.dataset.filter === scheduleFilter));
+      switchTab(snap.tab || "home", { recordHistory: false });
+      renderAll();
+      if (snap.tab === "session" && sessionState) {
+        await renderStudySession();
+      }
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: snap.scrollY || 0, behavior: "instant" });
+      });
+    } finally {
+      isRestoringNav = false;
+      updateBackButtons();
+    }
+  }
+
+  window.goBackState = async () => {
+    if (navStack.length > 0) {
+      const prev = navStack.pop();
+      await restoreNavSnapshot(prev);
+      return;
+    }
+    switchTab("home", { recordHistory: false });
+    renderAll();
+  };
+
   window.openStudySession = async (subjId, dateKey) => {
+    pushNavSnapshot();
     if (activeTab !== "session") sessionReturnTab = activeTab;
     activeSubject = subjId;
     localStorage.setItem("fc26_subject", subjId);
     selectedDates[subjId] = dateKey;
     sessionState = { subjId, date: dateKey, notesCollapsed: false, solOpen: false };
-    switchTab("session");
+    switchTab("session", { recordHistory: false });
     renderAll();
     await renderStudySession();
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  window.exitStudySession = () => {
-    switchTab(sessionReturnTab || "home");
-    renderAll();
-  };
+  window.exitStudySession = () => window.goBackState();
 
   window.toggleSessionCheck = async (subjId, dateKey, nextVal) => {
     await saveProgress(subjId, { schedule_checks: { [dateKey]: nextVal } }, `${enName(subjId)} ${dateKey} ${nextVal ? "checked" : "unchecked"}`);
@@ -515,11 +619,12 @@
       `<button type="button" class="btn btn-ghost btn-xs" onclick="openSlidePreview('${subjId}', '${s.relpath}')">📄 ${escapeHtml(s.label)}</button>`
     ).join("");
 
+    const prevLabel = navStack.length ? describeNavSnapshot(navStack[navStack.length - 1]) : "Home Overview";
     const hdr = $("#sessionHeader");
     hdr.innerHTML = `
       <div class="session-bar">
         <div class="session-bar-left">
-          <button type="button" class="btn btn-ghost btn-sm" onclick="exitStudySession()">← Back</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="goBackState()">← Back to ${escapeHtml(prevLabel)}</button>
           <span class="badge p${day.phase}">PHASE 0${day.phase}</span>
           <strong>${meta.name} · ${day.date} (${day.weekday})</strong>
           <span style="font-size:12.5px;color:var(--text-muted)">${escapeHtml(day.budget)}</span>
@@ -681,10 +786,12 @@
       return;
     }
     if (subjKey === "am" || subjKey === "la") {
+      if (subjKey === activeSubject && !["home", "english", "politics", "session"].includes(activeTab)) return;
+      pushNavSnapshot();
       activeSubject = subjKey;
       localStorage.setItem("fc26_subject", subjKey);
-      if (["home", "english", "politics"].includes(activeTab)) {
-        switchTab("overview");
+      if (["home", "english", "politics", "session"].includes(activeTab)) {
+        switchTab("overview", { recordHistory: false });
       }
       renderAll();
     }
@@ -810,9 +917,10 @@
   };
 
   window.enterSubject = (sid, tabName) => {
+    pushNavSnapshot();
     activeSubject = sid;
     localStorage.setItem("fc26_subject", sid);
-    switchTab(tabName || "overview");
+    switchTab(tabName || "overview", { recordHistory: false });
     renderAll();
   };
 
@@ -1198,13 +1306,18 @@
   }
 
   window.jumpToProblem = (pid) => {
-    switchTab("practice");
+    pushNavSnapshot();
+    pracIdFilter = null;
+    switchTab("practice", { recordHistory: false });
     $("#pracModFilter").value = "all";
     $("#pracStatusFilter").value = "all";
     renderProblems();
     setTimeout(() => {
       const card = document.querySelector(`.prob-card[data-id="${pid}"]`);
-      if (card) card.scrollIntoView({ behavior: "smooth", block: "center" });
+      if (card) {
+        card.scrollIntoView({ behavior: "smooth", block: "center" });
+        card.classList.add("prob-flash");
+      }
     }, 60);
   };
 
@@ -1230,11 +1343,15 @@
     }
   }
 
-  function switchTab(name) {
+  function switchTab(name, opts = {}) {
+    if (opts.recordHistory !== false && name !== activeTab) {
+      pushNavSnapshot();
+    }
     activeTab = name;
     $$(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === name));
     $$(".tab-panel").forEach(p => p.classList.toggle("active", p.id === `tab-${name}`));
     updateTopHeader();
+    updateBackButtons();
     renderCountdown();
     renderGlobalExamStrip();
 
@@ -1403,6 +1520,32 @@
     });
     $("#btnCloseNotes").addEventListener("click", closeNotes);
     $("#notesBackdrop").addEventListener("click", closeNotes);
+
+    window.addEventListener("popstate", async () => {
+      if ($("#notesDrawer")?.classList.contains("open")) {
+        closeNotes();
+        return;
+      }
+      if (navStack.length > 0) {
+        const prev = navStack.pop();
+        await restoreNavSnapshot(prev);
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      if ($("#notesDrawer")?.classList.contains("open")) {
+        closeNotes();
+        return;
+      }
+      if (activeTab === "session" || navStack.length > 0) {
+        goBackState();
+      }
+    });
+
+    try {
+      history.replaceState({ aaNav: 0 }, "");
+    } catch {}
   }
 
   initSidebar();
