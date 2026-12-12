@@ -187,7 +187,7 @@
                     <th style="width:110px">Date</th>
                     <th style="width:106px">Phase / Budget</th>
                     <th>Core Tasks</th>
-                    <th style="width:260px">Practice &amp; Slides</th>
+                    <th style="width:230px">Slides</th>
                   </tr>
                 </thead>
                 <tbody id="scheduleTableBody"></tbody>
@@ -294,6 +294,38 @@
               </ul>
               <p class="politics-note">Any structured review outlines added later can be plugged directly into this panel.</p>
             </div>
+          </div>
+        </section>
+
+        <!-- TAB 7: Daily Study Session (Notes Summary + Assigned Problems) -->
+        <section class="tab-panel" id="tab-session">
+          <div class="card session-header-card" id="sessionHeader"></div>
+
+          <div class="card session-notes-card">
+            <div class="card-head" style="margin-bottom: 12px;">
+              <div>
+                <h2 class="card-title" id="sessionNotesTitle">Core Knowledge Summary</h2>
+                <p class="card-sub" id="sessionNotesSub">Sliced from notes_core.md for today’s modules</p>
+              </div>
+              <div class="filter-controls">
+                <button type="button" class="btn btn-ghost btn-sm" id="btnToggleSessionNotes">Collapse Summary</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btnOpenFullNotes">Full Notes ↗</button>
+              </div>
+            </div>
+            <div class="session-notes-body math-content" id="sessionNotesBody">Loading…</div>
+          </div>
+
+          <div class="card session-problems-card" id="sessionProblemsSection">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title" id="sessionProbTitle">Assigned Practice</h2>
+                <p class="card-sub" id="sessionProbSub">Complete and mark mastery below</p>
+              </div>
+              <div class="filter-controls">
+                <button type="button" class="btn btn-ghost btn-sm" id="btnSessionToggleAllSol">Toggle All Solutions</button>
+              </div>
+            </div>
+            <div class="problems-list" id="sessionProblemsList"></div>
           </div>
         </section>
       </main>

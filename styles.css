@@ -1351,3 +1351,73 @@ body {
   0% { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   100% { border-color: var(--border); box-shadow: none; }
 }
+
+/* Clickable Cards & Rows -> Daily Study Session */
+.dual-card.clickable {
+  cursor: pointer;
+}
+
+.schedule-table tbody tr.clickable-row {
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.schedule-table tbody tr.clickable-row:hover {
+  background: var(--surface-2);
+}
+
+.session-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.session-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.session-task-box {
+  font-size: 14px;
+  line-height: 1.7;
+  padding: 13px 16px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+
+.session-slides {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+}
+
+.session-notes-body {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.session-notes-body.collapsed {
+  display: none;
+}
+
+.session-empty-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-radius: 11px;
+  background: var(--bg);
+  border: 1px dashed var(--border-hover);
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
