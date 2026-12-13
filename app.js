@@ -6,7 +6,6 @@
   const selectedDates = { am: null, la: null };
   let scheduleFilter = "all";
   let slideFilter = "all";
-  let allSolOpen = false;
   let notesSubject = activeSubject;
   let wordpulseLoaded = false;
   let IS_STATIC = false;
@@ -420,7 +419,7 @@
     };
   }
 
-  function renderProblemCards(container, S, list, solOpenFlag, onMutate) {
+  function renderProblemCards(container, S, list, onMutate) {
     const pStatus = S.progress.problem_status || {};
     const pNotes = S.progress.problem_notes || {};
     container.innerHTML = list.length ? list.map(p => {
@@ -445,11 +444,7 @@
           </div>
           <div class="prob-statement math-content">${renderMd(p.statement)}</div>
           <div class="prob-footer">
-            <button class="btn btn-ghost btn-sm btn-sol-toggle" data-id="${p.id}">${solOpenFlag ? "隐藏解析" : "查看解析"}</button>
             <input type="text" class="prob-note-input" data-id="${p.id}" value="${escapeHtml(note)}" placeholder="记录你的卡点 / 错因（失焦自动保存）…" />
-          </div>
-          <div class="prob-solution math-content ${solOpenFlag ? "open" : ""}" id="sol-${p.id}">
-            ${renderMd(p.solution)}
           </div>
         </article>
       `;
@@ -463,15 +458,6 @@
         const st = btn.dataset.st;
         await saveProgress(S.id, { problem_status: { [id]: st } }, `${S.short_name} ${id} 已标记`);
         if (onMutate) onMutate();
-      });
-    });
-
-    container.querySelectorAll(".btn-sol-toggle").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const box = container.querySelector(`#sol-${btn.dataset.id}`);
-        if (!box) return;
-        const open = box.classList.toggle("open");
-        btn.textContent = open ? "隐藏解析" : "查看解析";
       });
     });
 
@@ -515,7 +501,7 @@
             tab: "session",
             subject: subj,
             selectedDates: { ...selectedDates, [subj]: day.date },
-            sessionState: { subjId: subj, date: day.date, notesCollapsed: false, solOpen: false },
+            sessionState: { subjId: subj, date: day.date, notesCollapsed: false },
             scrollY: 0,
           };
         }
@@ -612,7 +598,7 @@
     activeSubject = subjId;
     localStorage.setItem("fc26_subject", subjId);
     selectedDates[subjId] = dateKey;
-    sessionState = { subjId, date: dateKey, notesCollapsed: false, solOpen: false };
+    sessionState = { subjId, date: dateKey, notesCollapsed: false };
     switchTab("session", { recordHistory: false });
     renderAll();
     await renderStudySession();
@@ -675,14 +661,12 @@
     const pIds = extractDayProblemIds(subjId, day);
     const pStatus = S.progress.problem_status || {};
     const probContainer = $("#sessionProblemsList");
-    const toggleAllBtn = $("#btnSessionToggleAllSol");
 
     if (pIds.length > 0) {
       const list = S.problems.filter(p => pIds.includes(p.id));
       $("#sessionProbTitle").textContent = `Assigned Practice (${pIds[0]}${pIds.length > 1 ? `–${pIds[pIds.length - 1]}` : ""})`;
       $("#sessionProbSub").textContent = `${list.length} problems scheduled for ${day.date} · Mark mastery & notes directly`;
-      if (toggleAllBtn) toggleAllBtn.style.display = "";
-      renderProblemCards(probContainer, S, list, sessionState.solOpen, () => {
+      renderProblemCards(probContainer, S, list, () => {
         renderKPIs();
         renderHome();
         renderAnalytics();
@@ -692,9 +676,8 @@
       const weaks = S.problems.filter(p => ["wrong", "review"].includes(pStatus[p.id]));
       $("#sessionProbTitle").textContent = `Error & Review Queue (${weaks.length})`;
       $("#sessionProbSub").textContent = "All problems marked as Error Log or Review";
-      if (toggleAllBtn) toggleAllBtn.style.display = weaks.length ? "" : "none";
       if (weaks.length) {
-        renderProblemCards(probContainer, S, weaks, sessionState.solOpen, () => {
+        renderProblemCards(probContainer, S, weaks, () => {
           renderKPIs();
           renderHome();
           renderAnalytics();
@@ -711,7 +694,6 @@
     } else {
       $("#sessionProbTitle").textContent = "Practice Workbench";
       $("#sessionProbSub").textContent = "No fixed diagnostic problem range assigned for this session";
-      if (toggleAllBtn) toggleAllBtn.style.display = "none";
       probContainer.innerHTML = `
         <div class="session-empty-cta">
           <span>Self-study / mock prep session — review the knowledge summary above or open the full bank if needed.</span>
@@ -1230,7 +1212,7 @@
     $("#practiceSummary").textContent = `当前显示 ${filtered.length} / ${S.problems.length} 题 · 已掌握 ${mastered} · 待二刷 ${review} · 错题 ${wrong}`;
 
     const container = $("#problemsList");
-    renderProblemCards(container, S, filtered, allSolOpen, () => {
+    renderProblemCards(container, S, filtered, () => {
       renderKPIs();
       renderProblems();
       renderAnalytics();
@@ -1448,6 +1430,8 @@
     } catch {
       IS_STATIC = true;
       STATE = await apiGet("./data/state.json");
+      const now = new Date();
+      STATE.today = `${String(now.getMonth() + 1).padStart(2, "0")}/${String(now.getDate()).padStart(2, "0")}`;
       applyStaticProgressOverlay();
     }
     if (STATE.english) {
@@ -1527,10 +1511,6 @@
 
     $("#pracModFilter").addEventListener("change", () => { pracIdFilter = null; renderProblems(); replaceCurrentHistoryState(); });
     $("#pracStatusFilter").addEventListener("change", () => { pracIdFilter = null; renderProblems(); replaceCurrentHistoryState(); });
-    $("#btnToggleAllSol").addEventListener("click", () => {
-      allSolOpen = !allSolOpen;
-      renderProblems();
-    });
 
     $("#btnToggleSessionNotes")?.addEventListener("click", () => {
       if (!sessionState) return;
@@ -1544,13 +1524,6 @@
       $("#notesDrawer").classList.add("open");
       $("#notesBackdrop").classList.add("open");
       await loadNotesDrawer(sessionState?.subjId || activeSubject);
-    });
-
-    $("#btnSessionToggleAllSol")?.addEventListener("click", () => {
-      if (!sessionState) return;
-      sessionState.solOpen = !sessionState.solOpen;
-      renderStudySession();
-      replaceCurrentHistoryState();
     });
 
     const closeNotes = () => {
