@@ -321,28 +321,15 @@ def parse_schedule(subj_id, subj_progress):
 
 
 def parse_problems(subj_id):
-    """解析指定科目的 practice_stage1.md 与 practice_stage1_sol.md"""
+    """解析指定科目的 practice_stage1.md（网站端不展示答案解析）"""
     final_dir = SUBJECTS_META[subj_id]["final_dir"]
     q_path = os.path.join(final_dir, "practice_stage1.md")
-    s_path = os.path.join(final_dir, "practice_stage1_sol.md")
     problems = []
     if not os.path.exists(q_path):
         return problems
 
     with open(q_path, "r", encoding="utf-8") as f:
         q_text = f.read()
-
-    s_map = {}
-    if os.path.exists(s_path):
-        with open(s_path, "r", encoding="utf-8") as f:
-            s_text = f.read()
-        parts = re.split(r"(?m)^###\s+(T\d+)\b.*$", s_text)
-        for i in range(1, len(parts), 2):
-            tid = parts[i].strip()
-            body = parts[i + 1].strip()
-            body = re.split(r"(?m)^##\s+Part\b", body)[0].strip()
-            body = re.sub(r"\n---\s*$", "", body).strip()
-            s_map[tid] = body
 
     current_module = "M1"
     cur = None
@@ -351,7 +338,7 @@ def parse_problems(subj_id):
         if cur:
             cur["statement"] = re.sub(r"\n---\s*$", "", "\n".join(cur["lines"]).strip()).strip()
             del cur["lines"]
-            cur["solution"] = s_map.get(cur["id"], "暂无解析")
+            cur["solution"] = ""
             problems.append(cur)
 
     for ln in q_text.splitlines():

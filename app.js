@@ -421,10 +421,8 @@
 
   function renderProblemCards(container, S, list, onMutate) {
     const pStatus = S.progress.problem_status || {};
-    const pNotes = S.progress.problem_notes || {};
     container.innerHTML = list.length ? list.map(p => {
       const st = pStatus[p.id] || "todo";
-      const note = pNotes[p.id] || "";
       return `
         <article class="prob-card" data-id="${p.id}">
           <div class="prob-head">
@@ -443,9 +441,6 @@
             </div>
           </div>
           <div class="prob-statement math-content">${renderMd(p.statement)}</div>
-          <div class="prob-footer">
-            <input type="text" class="prob-note-input" data-id="${p.id}" value="${escapeHtml(note)}" placeholder="记录你的卡点 / 错因（失焦自动保存）…" />
-          </div>
         </article>
       `;
     }).join("") : `<div style="color:var(--text-muted);padding:16px 0">没有符合当前筛选条件的题目。</div>`;
@@ -457,13 +452,6 @@
         const id = btn.dataset.id;
         const st = btn.dataset.st;
         await saveProgress(S.id, { problem_status: { [id]: st } }, `${S.short_name} ${id} 已标记`);
-        if (onMutate) onMutate();
-      });
-    });
-
-    container.querySelectorAll(".prob-note-input").forEach(inp => {
-      inp.addEventListener("change", async () => {
-        await saveProgress(S.id, { problem_notes: { [inp.dataset.id]: inp.value.trim() } }, `${inp.dataset.id} 笔记已保存`);
         if (onMutate) onMutate();
       });
     });
@@ -665,7 +653,7 @@
     if (pIds.length > 0) {
       const list = S.problems.filter(p => pIds.includes(p.id));
       $("#sessionProbTitle").textContent = `Assigned Practice (${pIds[0]}${pIds.length > 1 ? `–${pIds[pIds.length - 1]}` : ""})`;
-      $("#sessionProbSub").textContent = `${list.length} problems scheduled for ${day.date} · Mark mastery & notes directly`;
+      $("#sessionProbSub").textContent = `${list.length} problems scheduled for ${day.date} · Mark mastery directly`;
       renderProblemCards(probContainer, S, list, () => {
         renderKPIs();
         renderHome();

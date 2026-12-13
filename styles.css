@@ -1102,17 +1102,6 @@ body {
   gap: 10px;
   flex-wrap: wrap;
 }
-.prob-note-input {
-  flex: 1;
-  min-width: 220px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  color: var(--text);
-  border-radius: 8px;
-  padding: 7px 11px;
-  font-family: var(--font-sans);
-  font-size: 12.5px;
-}
 .prob-solution {
   display: none;
   margin-top: 14px;
