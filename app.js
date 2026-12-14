@@ -141,19 +141,42 @@
     return out.join("\n").replace(/@@MATH_(\d+)@@/g, (_, i) => tokens[Number(i)]);
   }
 
+  const KATEX_OPTS = {
+    delimiters: [
+      { left: "$$", right: "$$", display: true },
+      { left: "$", right: "$", display: false },
+    ],
+    throwOnError: false,
+  };
+
   function typesetMath(el) {
     if (!el || typeof window.renderMathInElement !== "function") return;
-    try {
-      window.renderMathInElement(el, {
-        delimiters: [
-          { left: "$$", right: "$$", display: true },
-          { left: "$", right: "$", display: false },
-        ],
-        throwOnError: false,
-      });
-    } catch (e) {
-      console.warn("KaTeX error:", e);
+    const runId = (el._mathRunId = (el._mathRunId || 0) + 1);
+    const items = Array.from(el.children);
+    if (items.length <= 4) {
+      try {
+        window.renderMathInElement(el, KATEX_OPTS);
+      } catch (e) {
+        console.warn("KaTeX error:", e);
+      }
+      return;
     }
+    let idx = 0;
+    const step = () => {
+      if (el._mathRunId !== runId || !el.isConnected) return;
+      const end = Math.min(idx + 4, items.length);
+      for (; idx < end; idx++) {
+        try {
+          window.renderMathInElement(items[idx], KATEX_OPTS);
+        } catch (e) {
+          console.warn("KaTeX error:", e);
+        }
+      }
+      if (idx < items.length) {
+        requestAnimationFrame(step);
+      }
+    };
+    requestAnimationFrame(step);
   }
 
   async function apiGet(url) {
@@ -622,7 +645,7 @@
         $("#pracModFilter").value = Array.from($("#pracModFilter").options).some(o => o.value === modVal) ? modVal : "all";
       }
 
-      switchTab(snap.tab || "home", { recordHistory: false });
+      switchTab(snap.tab || "home", { recordHistory: false, skipRender: true });
       renderAll();
       if (snap.tab === "session" && sessionState) {
         await renderStudySession();
@@ -848,7 +871,7 @@
       activeSubject = subjKey;
       localStorage.setItem("fc26_subject", subjKey);
       if (["home", "english", "politics", "session"].includes(activeTab)) {
-        switchTab("overview", { recordHistory: false });
+        switchTab("overview", { recordHistory: false, skipRender: true });
       }
       renderAll();
       window.scrollTo(0, 0);
@@ -981,7 +1004,7 @@
     replaceCurrentHistoryState();
     activeSubject = sid;
     localStorage.setItem("fc26_subject", sid);
-    switchTab(tabName || "overview", { recordHistory: false });
+    switchTab(tabName || "overview", { recordHistory: false, skipRender: true });
     renderAll();
     window.scrollTo(0, 0);
     pushCurrentHistoryState(0);
@@ -1260,25 +1283,20 @@
   }
 
   function updateBrandSwitcher() {
-    const btn = $("#btnBrandSwitcher");
     const titleEl = $("#brandTitle");
-    if (!btn || !titleEl) return;
+    if (!titleEl) return;
 
     let activeKey = activeSubject;
     if (activeTab === "home") {
       activeKey = "home";
-      btn.classList.remove("has-subject");
-      titleEl.innerHTML = "Academic<br>Atelier";
+      titleEl.textContent = "Academic Atelier";
     } else if (activeTab === "english") {
       activeKey = "english";
-      btn.classList.add("has-subject");
       titleEl.textContent = "Academic English";
     } else if (activeTab === "politics") {
       activeKey = "politics";
-      btn.classList.add("has-subject");
       titleEl.textContent = "Politics";
     } else {
-      btn.classList.add("has-subject");
       titleEl.textContent = enName(activeSubject);
     }
 
@@ -1310,7 +1328,9 @@
     updateBrandSwitcher();
     renderCountdown();
     renderGlobalExamStrip();
-    renderVisibleTab();
+    if (!opts.skipRender) {
+      renderVisibleTab();
+    }
 
     if (name === "english" && !wordpulseLoaded && STATE?.english?.url) {
       $("#wordpulseFrame").src = STATE.english.url;
@@ -1447,7 +1467,7 @@
           activeSubject = target;
           localStorage.setItem("fc26_subject", target);
           if (["home", "english", "politics", "session"].includes(activeTab)) {
-            switchTab("overview", { recordHistory: false });
+            switchTab("overview", { recordHistory: false, skipRender: true });
           }
           renderAll();
           window.scrollTo(0, 0);
