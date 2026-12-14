@@ -14,6 +14,13 @@
   let isRestoringNav = false;
   const NOTES_CACHE = {};
   const STATIC_LS_KEY = "aa_static_progress_v1";
+  const TAB_DIRTY = { home: true, overview: true, daily: true, practice: true, analytics: true };
+  let lastSessionNotesKey = "";
+  let lastSessionProbsKey = "";
+
+  function markAllTabsDirty() {
+    Object.keys(TAB_DIRTY).forEach(k => { TAB_DIRTY[k] = true; });
+  }
 
   if ("scrollRestoration" in history) {
     history.scrollRestoration = "manual";
@@ -381,7 +388,26 @@
     return { modules: Array.from(mods).sort(), wantChecklist };
   }
 
-  function sliceNotesByModules(md, modules, wantChecklist) {
+  function extractLectureNums(text) {
+    const nums = new Set();
+    if (!text) return nums;
+    let m;
+    const rangeRe = /L(\d+)\s*[–\-~]\s*L?(\d+)/g;
+    while ((m = rangeRe.exec(text)) !== null) {
+      const a = Number(m[1]);
+      const b = Number(m[2]);
+      if (a <= b && b - a <= 40) {
+        for (let i = a; i <= b; i++) nums.add(i);
+      }
+    }
+    const singleRe = /L(\d+)/g;
+    while ((m = singleRe.exec(text)) !== null) {
+      nums.add(Number(m[1]));
+    }
+    return nums;
+  }
+
+  function sliceNotesByModules(md, modules, wantChecklist, dayLectures = []) {
     if (!md) return { title: "Core Knowledge Summary", markdown: "_暂无提纲内容_" };
     const lines = String(md).replace(/\r\n/g, "\n").split("\n");
     const sections = [];
@@ -396,11 +422,46 @@
     }
     if (current) sections.push(current);
 
+    const lecSet = new Set((dayLectures || []).map(Number).filter(Boolean));
     const picked = [];
     const matchedNames = [];
     sections.forEach(sec => {
       const modHit = modules.some(mId => new RegExp(`\\b${mId}\\b`).test(sec.heading));
       const isChecklist = /防丢分|附录/.test(sec.heading);
+      if (modHit && !isChecklist && lecSet.size > 0) {
+        const leading = [];
+        const items = [];
+        let curItem = null;
+        for (let idx = 0; idx < sec.body.length; idx++) {
+          const ln = sec.body[idx];
+          if (/^\d+\.\s+/.test(ln)) {
+            if (curItem) items.push(curItem);
+            curItem = [ln];
+          } else if (/^---\s*$/.test(ln) && curItem) {
+            items.push(curItem);
+            curItem = null;
+          } else if (curItem) {
+            curItem.push(ln);
+          } else {
+            leading.push(ln);
+          }
+        }
+        if (curItem) items.push(curItem);
+
+        const kept = items.filter(it => {
+          const itLecs = extractLectureNums(it[0]);
+          if (itLecs.size > 0) {
+            return Array.from(itLecs).some(n => lecSet.has(n));
+          }
+          return lecSet.size >= 3;
+        });
+
+        if (kept.length > 0) {
+          picked.push([...leading, ...kept.flat()].join("\n"));
+          matchedNames.push(sec.heading.replace(/（.*?）/g, "").trim());
+          return;
+        }
+      }
       if (modHit || (wantChecklist && isChecklist)) {
         picked.push(sec.body.join("\n"));
         matchedNames.push(sec.heading.replace(/（.*?）/g, "").trim());
@@ -419,10 +480,10 @@
     };
   }
 
-  function renderProblemCards(container, S, list, onMutate) {
-    const pStatus = S.progress.problem_status || {};
+  function renderProblemCards(container, S, list) {
+    const pNotes = S.progress.problem_notes || {};
     container.innerHTML = list.length ? list.map(p => {
-      const st = pStatus[p.id] || "todo";
+      const note = pNotes[p.id] || "";
       return `
         <article class="prob-card" data-id="${p.id}">
           <div class="prob-head">
@@ -431,30 +492,14 @@
               <span class="badge muted">${p.module}</span>
               <span class="prob-title">${escapeHtml(p.title)}</span>
             </div>
-            <div class="status-group">
-              ${[
-                ["todo", "未做"],
-                ["mastered", "✓ 已掌握"],
-                ["review", "↻ 待二刷"],
-                ["wrong", "✕ 错题"],
-              ].map(([k, lbl]) => `<button class="st-btn ${st === k ? "active" : ""}" data-id="${p.id}" data-st="${k}">${lbl}</button>`).join("")}
-            </div>
           </div>
           <div class="prob-statement math-content">${renderMd(p.statement)}</div>
+          ${note ? `<div class="prob-note-readonly">${escapeHtml(note)}</div>` : ""}
         </article>
       `;
     }).join("") : `<div style="color:var(--text-muted);padding:16px 0">没有符合当前筛选条件的题目。</div>`;
 
     typesetMath(container);
-
-    container.querySelectorAll(".st-btn").forEach(btn => {
-      btn.addEventListener("click", async () => {
-        const id = btn.dataset.id;
-        const st = btn.dataset.st;
-        await saveProgress(S.id, { problem_status: { [id]: st } }, `${S.short_name} ${id} 已标记`);
-        if (onMutate) onMutate();
-      });
-    });
   }
 
   function buildHashFromState(snap) {
@@ -512,7 +557,6 @@
       scheduleFilter,
       slideFilter,
       pracModFilter: $("#pracModFilter")?.value || "all",
-      pracStatusFilter: $("#pracStatusFilter")?.value || "all",
       pracIdFilter: pracIdFilter ? { ...pracIdFilter, ids: [...pracIdFilter.ids] } : null,
       sessionState: sessionState ? { ...sessionState } : null,
       scrollY: scrollOverride !== undefined ? scrollOverride : (window.scrollY || 0),
@@ -562,9 +606,6 @@
         const modVal = snap.pracModFilter || "all";
         $("#pracModFilter").value = Array.from($("#pracModFilter").options).some(o => o.value === modVal) ? modVal : "all";
       }
-      if ($("#pracStatusFilter")) {
-        $("#pracStatusFilter").value = snap.pracStatusFilter || "all";
-      }
 
       switchTab(snap.tab || "home", { recordHistory: false });
       renderAll();
@@ -587,8 +628,8 @@
     localStorage.setItem("fc26_subject", subjId);
     selectedDates[subjId] = dateKey;
     sessionState = { subjId, date: dateKey, notesCollapsed: false };
+    markAllTabsDirty();
     switchTab("session", { recordHistory: false });
-    renderAll();
     await renderStudySession();
     window.scrollTo(0, 0);
     pushCurrentHistoryState(0);
@@ -596,7 +637,8 @@
 
   window.toggleSessionCheck = async (subjId, dateKey, nextVal) => {
     await saveProgress(subjId, { schedule_checks: { [dateKey]: nextVal } }, `${enName(subjId)} ${dateKey} ${nextVal ? "checked" : "unchecked"}`);
-    renderAll();
+    markAllTabsDirty();
+    renderGlobalExamStrip();
     await renderStudySession();
   };
 
@@ -636,58 +678,60 @@
     if ($("#btnToggleSessionNotes")) {
       $("#btnToggleSessionNotes").textContent = sessionState.notesCollapsed ? "Expand Summary" : "Collapse Summary";
     }
-    notesEl.innerHTML = "Loading…";
-    const fullMd = await getSubjectNotes(subjId);
-    const sliced = sliceNotesByModules(fullMd, modules, wantChecklist);
-    $("#sessionNotesTitle").textContent = `Core Knowledge · ${sliced.title}`;
-    $("#sessionNotesSub").textContent = modules.length
-      ? `Auto-matched from notes_core.md (${modules.join(", ")})`
-      : "Exam checklist & key reminders from notes_core.md";
-    notesEl.innerHTML = renderMd(sliced.markdown);
-    typesetMath(notesEl);
+    const notesKey = `${subjId}:${day.date}`;
+    if (notesKey !== lastSessionNotesKey) {
+      notesEl.innerHTML = "Loading…";
+      const fullMd = await getSubjectNotes(subjId);
+      const dayLecs = subjId === "la" ? (day.lectures || []) : [];
+      const sliced = sliceNotesByModules(fullMd, modules, wantChecklist, dayLecs);
+      $("#sessionNotesTitle").textContent = `Core Knowledge · ${sliced.title}`;
+      const lecTag = dayLecs.length
+        ? ` · L${dayLecs[0]}${dayLecs.length > 1 ? `–L${dayLecs[dayLecs.length - 1]}` : ""}`
+        : "";
+      $("#sessionNotesSub").textContent = modules.length
+        ? `Auto-matched from notes_core.md (${modules.join(", ")}${lecTag})`
+        : "Exam checklist & key reminders from notes_core.md";
+      notesEl.innerHTML = renderMd(sliced.markdown);
+      typesetMath(notesEl);
+      lastSessionNotesKey = notesKey;
+    }
 
     const pIds = extractDayProblemIds(subjId, day);
     const pStatus = S.progress.problem_status || {};
+    const pNotes = S.progress.problem_notes || {};
     const probContainer = $("#sessionProblemsList");
-
-    if (pIds.length > 0) {
-      const list = S.problems.filter(p => pIds.includes(p.id));
-      $("#sessionProbTitle").textContent = `Assigned Practice (${pIds[0]}${pIds.length > 1 ? `–${pIds[pIds.length - 1]}` : ""})`;
-      $("#sessionProbSub").textContent = `${list.length} problems scheduled for ${day.date} · Mark mastery directly`;
-      renderProblemCards(probContainer, S, list, () => {
-        renderKPIs();
-        renderHome();
-        renderAnalytics();
-        renderStudySession();
-      });
-    } else if (/错题/.test(day.task)) {
-      const weaks = S.problems.filter(p => ["wrong", "review"].includes(pStatus[p.id]));
-      $("#sessionProbTitle").textContent = `Error & Review Queue (${weaks.length})`;
-      $("#sessionProbSub").textContent = "All problems marked as Error Log or Review";
-      if (weaks.length) {
-        renderProblemCards(probContainer, S, weaks, () => {
-          renderKPIs();
-          renderHome();
-          renderAnalytics();
-          renderStudySession();
-        });
+    const probsKey = `${subjId}:${day.date}:${pIds.join(",")}:${/错题/.test(day.task) ? Object.keys(pNotes).length : 0}`;
+    if (probsKey !== lastSessionProbsKey) {
+      if (pIds.length > 0) {
+        const list = S.problems.filter(p => pIds.includes(p.id));
+        $("#sessionProbTitle").textContent = `Assigned Practice (${pIds[0]}${pIds.length > 1 ? `–${pIds[pIds.length - 1]}` : ""})`;
+        $("#sessionProbSub").textContent = `${list.length} problems scheduled for ${day.date}`;
+        renderProblemCards(probContainer, S, list);
+      } else if (/错题/.test(day.task)) {
+        const weaks = S.problems.filter(p => ["wrong", "review"].includes(pStatus[p.id]));
+        $("#sessionProbTitle").textContent = `Error & Review Queue (${weaks.length})`;
+        $("#sessionProbSub").textContent = "All problems marked as Error Log or Review";
+        if (weaks.length) {
+          renderProblemCards(probContainer, S, weaks);
+        } else {
+          probContainer.innerHTML = `
+            <div class="session-empty-cta">
+              <span>No problems currently marked as Error or Review — great job!</span>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="enterSubject('${subjId}', 'practice')">Browse All Problems →</button>
+            </div>
+          `;
+        }
       } else {
+        $("#sessionProbTitle").textContent = "Practice Workbench";
+        $("#sessionProbSub").textContent = "No fixed diagnostic problem range assigned for this session";
         probContainer.innerHTML = `
           <div class="session-empty-cta">
-            <span>No problems currently marked as Error or Review — great job!</span>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="enterSubject('${subjId}', 'practice')">Browse All Problems →</button>
+            <span>Self-study / mock prep session — review the knowledge summary above or open the full bank if needed.</span>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="enterSubject('${subjId}', 'practice')">Open Full Problem Bank →</button>
           </div>
         `;
       }
-    } else {
-      $("#sessionProbTitle").textContent = "Practice Workbench";
-      $("#sessionProbSub").textContent = "No fixed diagnostic problem range assigned for this session";
-      probContainer.innerHTML = `
-        <div class="session-empty-cta">
-          <span>Self-study / mock prep session — review the knowledge summary above or open the full bank if needed.</span>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="enterSubject('${subjId}', 'practice')">Open Full Problem Bank →</button>
-        </div>
-      `;
+      lastSessionProbsKey = probsKey;
     }
   }
 
@@ -1167,9 +1211,6 @@
     renderPracticeModuleOptions();
 
     const modF = $("#pracModFilter").value;
-    const stF = $("#pracStatusFilter").value;
-    const pStatus = S.progress.problem_status || {};
-    const pNotes = S.progress.problem_notes || {};
 
     const hasSubset = pracIdFilter && pracIdFilter.subjId === activeSubject && Array.isArray(pracIdFilter.ids) && pracIdFilter.ids.length > 0;
     const bannerEl = $("#pracSubsetBanner");
@@ -1187,25 +1228,15 @@
     }
 
     const filtered = S.problems.filter(p => {
-      const st = pStatus[p.id] || "todo";
       if (hasSubset && !pracIdFilter.ids.includes(p.id)) return false;
       if (modF !== "all" && p.module !== modF) return false;
-      if (stF !== "all" && st !== stF) return false;
       return true;
     });
 
-    const mastered = S.problems.filter(p => pStatus[p.id] === "mastered").length;
-    const wrong = S.problems.filter(p => pStatus[p.id] === "wrong").length;
-    const review = S.problems.filter(p => pStatus[p.id] === "review").length;
-    $("#practiceSummary").textContent = `当前显示 ${filtered.length} / ${S.problems.length} 题 · 已掌握 ${mastered} · 待二刷 ${review} · 错题 ${wrong}`;
+    $("#practiceSummary").textContent = `当前显示 ${filtered.length} / ${S.problems.length} 题（做完后直接发 PDF 批改，要点同步到判卷速查）`;
 
     const container = $("#problemsList");
-    renderProblemCards(container, S, filtered, () => {
-      renderKPIs();
-      renderProblems();
-      renderAnalytics();
-      renderHome();
-    });
+    renderProblemCards(container, S, filtered);
   }
 
   function renderTrendSVG() {
@@ -1304,7 +1335,6 @@
     pracIdFilter = null;
     switchTab("practice", { recordHistory: false });
     $("#pracModFilter").value = "all";
-    $("#pracStatusFilter").value = "all";
     renderProblems();
     pushCurrentHistoryState(0);
     setTimeout(() => {
@@ -1353,6 +1383,7 @@
     updateTopHeader();
     renderCountdown();
     renderGlobalExamStrip();
+    renderVisibleTab();
 
     if (name === "english" && !wordpulseLoaded && STATE?.english?.url) {
       $("#wordpulseFrame").src = STATE.english.url;
@@ -1394,19 +1425,36 @@
     if ($("#themeLabel")) $("#themeLabel").textContent = saved === "dark" ? "Light Mode" : "Dark Mode";
   }
 
+  function renderVisibleTab() {
+    if (!STATE) return;
+    if (activeTab === "home" && TAB_DIRTY.home) {
+      renderHome();
+      TAB_DIRTY.home = false;
+    } else if (activeTab === "overview" && TAB_DIRTY.overview) {
+      renderKPIs();
+      renderDaySelector();
+      renderTodayFocus();
+      renderTimeline();
+      TAB_DIRTY.overview = false;
+    } else if (activeTab === "daily" && TAB_DIRTY.daily) {
+      renderScheduleTable();
+      renderSlides();
+      TAB_DIRTY.daily = false;
+    } else if (activeTab === "practice" && TAB_DIRTY.practice) {
+      renderProblems();
+      TAB_DIRTY.practice = false;
+    } else if (activeTab === "analytics" && TAB_DIRTY.analytics) {
+      renderAnalytics();
+      TAB_DIRTY.analytics = false;
+    }
+  }
+
   function renderAll() {
+    markAllTabsDirty();
     updateTopHeader();
     renderCountdown();
     renderGlobalExamStrip();
-    renderHome();
-    renderKPIs();
-    renderDaySelector();
-    renderTodayFocus();
-    renderTimeline();
-    renderScheduleTable();
-    renderSlides();
-    renderProblems();
-    renderAnalytics();
+    renderVisibleTab();
   }
 
   async function loadState(toastMsg) {
@@ -1498,7 +1546,6 @@
     });
 
     $("#pracModFilter").addEventListener("change", () => { pracIdFilter = null; renderProblems(); replaceCurrentHistoryState(); });
-    $("#pracStatusFilter").addEventListener("change", () => { pracIdFilter = null; renderProblems(); replaceCurrentHistoryState(); });
 
     $("#btnToggleSessionNotes")?.addEventListener("click", () => {
       if (!sessionState) return;
@@ -1528,13 +1575,6 @@
     });
     $("#btnCloseNotes").addEventListener("click", closeNotes);
     $("#notesBackdrop").addEventListener("click", closeNotes);
-
-    let scrollTimer = null;
-    window.addEventListener("scroll", () => {
-      if (isRestoringNav || !STATE) return;
-      clearTimeout(scrollTimer);
-      scrollTimer = setTimeout(() => replaceCurrentHistoryState(), 150);
-    }, { passive: true });
 
     window.addEventListener("popstate", async (e) => {
       if ($("#notesDrawer")?.classList.contains("open")) {

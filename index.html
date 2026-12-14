@@ -5,13 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Academic Atelier · Final Exam Command Center</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&display=swap" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=20261214" />
 </head>
 <body>
   <div class="layout" id="appLayout">
@@ -218,13 +215,6 @@
               </div>
               <div class="filter-controls">
                 <select id="pracModFilter" class="select-sm"></select>
-                <select id="pracStatusFilter" class="select-sm">
-                  <option value="all">All Status</option>
-                  <option value="todo">Todo</option>
-                  <option value="mastered">Mastered</option>
-                  <option value="review">Review</option>
-                  <option value="wrong">Error Log</option>
-                </select>
               </div>
             </div>
             <div id="pracSubsetBanner" class="subset-banner" style="display:none"></div>
@@ -346,6 +336,6 @@
   <!-- Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="./app.js"></script>
+  <script src="./app.js?v=20261214"></script>
 </body>
 </html>
