@@ -139,14 +139,14 @@ body {
 .sb-brand-btn {
   flex: 1;
   min-width: 0;
-  height: 42px;
+  height: 48px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text);
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 6px 8px;
+  gap: 10px;
+  padding: 6px 9px;
   border-radius: 11px;
   cursor: pointer;
   text-align: left;
@@ -176,8 +176,8 @@ body {
 
 .sb-switch-caret {
   margin-left: auto;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   display: grid;
   place-items: center;
   color: var(--text-faint);
@@ -186,13 +186,13 @@ body {
   transition: opacity 0.15s ease, color 0.15s ease;
 }
 
-.sb-switch-caret svg { width: 13px; height: 13px; }
+.sb-switch-caret svg { width: 15px; height: 15px; }
 .sb-brand-btn:hover .sb-switch-caret { opacity: 1; color: var(--text-muted); }
 .sb-brand-btn[aria-expanded="true"] .sb-switch-caret { opacity: 1; color: var(--accent); }
 
 .sb-collapse-btn {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border-radius: 8px;
   border: 1px solid transparent;
   background: transparent;
@@ -211,8 +211,8 @@ body {
 }
 
 .sb-collapse-btn svg {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
 }
 
 .brand-menu {
@@ -285,9 +285,9 @@ body {
 }
 
 .brand-icon {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--bg);
   display: grid;
@@ -302,8 +302,8 @@ body {
 }
 
 .brand-svg {
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
   display: block;
 }
 
@@ -327,7 +327,7 @@ body {
 .sb-title {
   display: block;
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.02em;
