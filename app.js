@@ -2,7 +2,6 @@
   let STATE = null;
   let activeSubject = localStorage.getItem("fc26_subject") || "am";
   let activeTab = "home";
-  let homeSelectedDate = null;
   const selectedDates = { am: null, la: null };
   let scheduleFilter = "all";
   let slideFilter = "all";
@@ -13,10 +12,12 @@
   let sessionState = null;
   let isRestoringNav = false;
   const NOTES_CACHE = {};
+  const GRADING_CACHE = {};
   const STATIC_LS_KEY = "aa_static_progress_v1";
-  const TAB_DIRTY = { home: true, overview: true, daily: true, practice: true, analytics: true };
+  const TAB_DIRTY = { home: true, overview: true, daily: true, practice: true, grading: true };
   let lastSessionNotesKey = "";
   let lastSessionProbsKey = "";
+  let lastCountdownStr = "";
 
   function markAllTabsDirty() {
     Object.keys(TAB_DIRTY).forEach(k => { TAB_DIRTY[k] = true; });
@@ -317,6 +318,19 @@
     return NOTES_CACHE[subjId];
   }
 
+  async function getSubjectGrading(subjId) {
+    if (subjId in GRADING_CACHE) return GRADING_CACHE[subjId];
+    try {
+      const data = IS_STATIC
+        ? await apiGet(`./data/grading_${subjId}.json`)
+        : await apiGet(`/api/grading?subject=${subjId}`);
+      GRADING_CACHE[subjId] = data.content || "";
+    } catch {
+      GRADING_CACHE[subjId] = "";
+    }
+    return GRADING_CACHE[subjId];
+  }
+
   function extractDayProblemIds(subjId, day) {
     const S = STATE?.subjects?.[subjId];
     if (!S || !day?.task) return [];
@@ -539,8 +553,11 @@
           };
         }
       }
-      if (["overview", "daily", "practice", "analytics"].includes(parts[1])) {
+      if (["overview", "daily", "practice", "grading"].includes(parts[1])) {
         return { aaNav: true, tab: parts[1], subject: subj, scrollY: 0 };
+      }
+      if (parts[1] === "analytics") {
+        return { aaNav: true, tab: "grading", subject: subj, scrollY: 0 };
       }
       return { aaNav: true, tab: "overview", subject: subj, scrollY: 0 };
     }
@@ -552,7 +569,6 @@
       aaNav: true,
       tab: activeTab,
       subject: activeSubject,
-      homeSelectedDate,
       selectedDates: { ...selectedDates },
       scheduleFilter,
       slideFilter,
@@ -590,7 +606,6 @@
     try {
       activeSubject = snap.subject || activeSubject;
       localStorage.setItem("fc26_subject", activeSubject);
-      homeSelectedDate = snap.homeSelectedDate ?? homeSelectedDate;
       if (snap.selectedDates) {
         selectedDates.am = snap.selectedDates.am;
         selectedDates.la = snap.selectedDates.la;
@@ -762,21 +777,31 @@
     const label = enName(targetExam.subject || activeSubject);
     const target = new Date(targetExam.date.replace(" ", "T") + ":00+08:00").getTime();
     const diff = target - now;
+    let nextStr = "";
     if (diff <= 0) {
-      $("#countdownText").textContent = `${label} · IN PROGRESS`;
-      return;
+      nextStr = `${label} · IN PROGRESS`;
+    } else {
+      const days = Math.floor(diff / 86400000);
+      const hrs = Math.floor((diff % 86400000) / 3600000);
+      const pad = (n) => String(n).padStart(2, "0");
+      nextStr = `NEXT EXAM · ${label} · ${days}D ${pad(hrs)}H`;
     }
-    const days = Math.floor(diff / 86400000);
-    const hrs = Math.floor((diff % 86400000) / 3600000);
-    const pad = (n) => String(n).padStart(2, "0");
-    $("#countdownText").textContent = `NEXT EXAM · ${label} · ${days}D ${pad(hrs)}H`;
+    if (nextStr !== lastCountdownStr) {
+      lastCountdownStr = nextStr;
+      $("#countdownText").textContent = nextStr;
+    }
   }
 
   function renderGlobalExamStrip() {
     if (!STATE) return;
-    const now = Date.now();
     const el = $("#globalExamStrip");
     if (!el) return;
+    if (activeTab !== "home") {
+      el.style.display = "none";
+      return;
+    }
+    el.style.display = "";
+    const now = Date.now();
 
     let highlightKey = activeSubject;
     if (activeTab === "english") highlightKey = "english";
@@ -832,53 +857,52 @@
   };
 
   /* ========== Home: Global Overview ========== */
-  function getAllDatesUnion() {
-    const map = new Map();
-    ["am", "la"].forEach(sid => {
-      STATE.subjects[sid].schedule.forEach(d => {
-        if (!map.has(d.date)) {
-          map.set(d.date, { date: d.date, iso: d.iso, weekday: d.weekday });
-        }
-      });
-    });
-    return Array.from(map.values()).sort((a, b) => a.iso.localeCompare(b.iso));
+  function getTodayIso() {
+    if (!IS_STATIC && STATE?.server_time) {
+      return STATE.server_time.slice(0, 10);
+    }
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
   }
 
   function renderHome() {
-    const allDates = getAllDatesUnion();
-    if (!homeSelectedDate) {
-      const match = allDates.find(d => d.date === STATE.today);
-      homeSelectedDate = match ? match.date : (allDates[0]?.date || "12/11");
-    }
+    const todayIso = getTodayIso();
+    const subjectIds = Object.keys(STATE.subjects || {});
 
-    const sel = $("#homeDaySelector");
-    if (sel) {
-      sel.innerHTML = allDates.map(d =>
-        `<option value="${d.date}" ${d.date === homeSelectedDate ? "selected" : ""}>${d.date} (${d.weekday})${d.date === STATE.today ? " · Today" : ""}</option>`
-      ).join("");
-    }
-
-    const dualHtml = ["am", "la"].map(sid => {
+    const dualHtml = subjectIds.map(sid => {
       const S = STATE.subjects[sid];
-      const meta = SUBJ_EN[sid];
-      const day = S.schedule.find(d => d.date === homeSelectedDate);
+      const meta = SUBJ_EN[sid] || { name: S.name, short: S.short_name, formula: S.short_name };
+      const day = S.schedule.find(d => !d.checked);
       if (!day) {
         return `
           <article class="dual-card">
             <div class="dual-card-head">
-              <div class="dual-card-title">${meta.name}</div>
-              <span class="badge muted">No Schedule</span>
+              <div class="dual-card-title">${escapeHtml(meta.name)}</div>
+              <span class="badge ok">✓ 全部完成</span>
             </div>
             <div class="dual-main">
-              <div class="dual-card-body" style="color:var(--text-muted)">No active session scheduled on ${homeSelectedDate}. Focus on your primary exam subjects.</div>
+              <div class="dual-card-body" style="color:var(--text-muted)">${escapeHtml(S.name)} 的所有计划任务均已完成，可进入时间轴或题库自由巩固。</div>
               <div class="formula-box">${meta.formula}</div>
             </div>
             <div class="dual-card-actions">
-              <button type="button" class="cta-full cta-primary" onclick="enterSubject('${sid}', 'overview')">Open ${meta.short} Workbench →</button>
+              <button type="button" class="cta-full cta-ok" onclick="enterSubject('${sid}', 'overview')">Open ${escapeHtml(meta.short)} Timeline →</button>
             </div>
           </article>
         `;
       }
+
+      let statusBadge = "";
+      if (day.iso < todayIso) {
+        statusBadge = `<span class="badge danger">滞后 · ${day.date} (${day.weekday})</span>`;
+      } else if (day.iso === todayIso) {
+        statusBadge = `<span class="badge p1">今日 · ${day.date} (${day.weekday})</span>`;
+      } else {
+        statusBadge = `<span class="badge ok">预告 · ${day.date} (${day.weekday})</span>`;
+      }
+
       const matched = matchSlidesForDay(sid, day).slice(0, 4);
       const slideBtns = matched.map(s =>
         `<button type="button" class="btn btn-ghost btn-xs" onclick="event.stopPropagation(); openSlidePreview('${sid}', '${s.relpath}')">${escapeHtml(s.label)}</button>`
@@ -888,10 +912,13 @@
         <article class="dual-card clickable" onclick="openStudySession('${sid}', '${day.date}')">
           <div class="dual-card-head">
             <div>
-              <span class="dual-card-title">${meta.name}</span>
+              <span class="dual-card-title">${escapeHtml(meta.name)}</span>
               <span class="dual-card-budget">· ${escapeHtml(day.budget)}</span>
             </div>
-            <span class="badge p${day.phase}">PHASE 0${day.phase}</span>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+              ${statusBadge}
+              <span class="badge p${day.phase}">PHASE 0${day.phase}</span>
+            </div>
           </div>
           <div class="dual-main">
             <div class="dual-card-body math-content">${renderMd(day.task)}</div>
@@ -899,10 +926,10 @@
           </div>
           <div class="dual-card-slides">${slideBtns || `<span style="font-size:12px;color:var(--text-muted)">Materials: ${escapeHtml(day.materials)}</span>`}</div>
           <div class="dual-card-actions">
-            <button type="button" class="cta-full ${day.checked ? "cta-ok" : "cta-primary"}" onclick="event.stopPropagation(); toggleHomeCheck('${sid}', '${day.date}', ${!day.checked})">
-              ${day.checked ? "✓ Completed (Click to Undo)" : "Mark Session Complete →"}
+            <button type="button" class="cta-full cta-primary" onclick="event.stopPropagation(); toggleHomeCheck('${sid}', '${day.date}', true)">
+              Mark ${day.date} Complete →
             </button>
-            <button type="button" class="dual-sub-link" onclick="event.stopPropagation(); enterSubject('${sid}', 'overview')">Open ${meta.short} Workbench →</button>
+            <button type="button" class="dual-sub-link" onclick="event.stopPropagation(); enterSubject('${sid}', 'overview')">Open ${escapeHtml(meta.short)} Workbench →</button>
           </div>
         </article>
       `;
@@ -912,9 +939,9 @@
     dualEl.innerHTML = dualHtml;
     typesetMath(dualEl);
 
-    const kpiCards = ["am", "la"].map(sid => {
+    const kpiCards = subjectIds.map(sid => {
       const S = STATE.subjects[sid];
-      const meta = SUBJ_EN[sid];
+      const meta = SUBJ_EN[sid] || { name: S.name, short: S.short_name };
       const totalD = S.schedule.length;
       const doneD = S.schedule.filter(d => d.checked).length;
       const totalP = S.problems.length;
@@ -925,7 +952,7 @@
       const fillCls = sid === "am" ? "accent" : "ok";
       return `
         <div class="kpi-card clickable" onclick="enterSubject('${sid}', 'daily')">
-          <div class="kpi-label">${meta.name} · Check-in</div>
+          <div class="kpi-label">${escapeHtml(meta.name)} · Check-in</div>
           <div class="kpi-val">${doneD} / ${totalD}</div>
           <div class="kpi-bar"><div class="kpi-fill ${fillCls}" style="width:${pct}%"></div></div>
           <div class="kpi-hint">${mast}/${totalP} mastered · ${weak} review · Target ${S.target_score}</div>
@@ -962,7 +989,31 @@
 
   /* ========== Subject Views ========== */
 
+  function updateNavPills() {
+    if (!STATE) return;
+    const S = curSubj();
+    const totalDays = S.schedule.length;
+    const doneDays = S.schedule.filter(d => d.checked).length;
+    const totalProbs = S.problems.length;
+    const pStatus = S.progress.problem_status || {};
+    const mastered = S.problems.filter(p => pStatus[p.id] === "mastered").length;
+    const review = S.problems.filter(p => pStatus[p.id] === "review").length;
+    const wrong = S.problems.filter(p => pStatus[p.id] === "wrong").length;
+
+    const dailyPill = $("#navDailyPill");
+    if (dailyPill) {
+      dailyPill.textContent = `${doneDays}/${totalDays}`;
+      dailyPill.title = `${S.short_name} 已完成 ${doneDays} / ${totalDays} 天`;
+    }
+    const pracPill = $("#navPracPill");
+    if (pracPill) {
+      pracPill.textContent = `${mastered}/${totalProbs}`;
+      pracPill.title = `${S.short_name} 已掌握 ${mastered} / ${totalProbs} 题（待二刷 ${review} · 错题 ${wrong}）`;
+    }
+  }
+
   function renderKPIs() {
+    updateNavPills();
     const S = curSubj();
     const totalDays = S.schedule.length;
     const doneDays = S.schedule.filter(d => d.checked).length;
@@ -970,9 +1021,6 @@
     const pStatus = S.progress.problem_status || {};
     const mastered = S.problems.filter(p => pStatus[p.id] === "mastered").length;
     const weakCount = S.problems.filter(p => ["wrong", "review"].includes(pStatus[p.id])).length;
-
-    if ($("#navDailyPill")) $("#navDailyPill").textContent = `${doneDays}/${totalDays}`;
-    if ($("#navPracPill")) $("#navPracPill").textContent = `${mastered}/${totalProbs}`;
 
     const dayPct = totalDays ? Math.round((doneDays / totalDays) * 100) : 0;
     const pracPct = totalProbs ? Math.round((mastered / totalProbs) * 100) : 0;
@@ -999,64 +1047,6 @@
         <div class="kpi-hint">Target score: ${S.target_score}</div>
       </div>
     `;
-  }
-
-  function renderDaySelector() {
-    const S = curSubj();
-    const sel = $("#daySelector");
-    if (!selectedDates[activeSubject]) {
-      const match = S.schedule.find(d => d.date === STATE.today);
-      selectedDates[activeSubject] = match ? match.date : (S.schedule[0]?.date || "");
-    }
-    const curDate = selectedDates[activeSubject];
-    sel.innerHTML = S.schedule.map(d =>
-      `<option value="${d.date}" ${d.date === curDate ? "selected" : ""}>${d.date} (${d.weekday}) ${d.checked ? "✓" : ""}</option>`
-    ).join("");
-  }
-
-  function renderTodayFocus() {
-    const S = curSubj();
-    const curDate = selectedDates[activeSubject];
-    const day = S.schedule.find(d => d.date === curDate) || S.schedule[0];
-    if (!day) return;
-
-    const pLabels = activeSubject === "am"
-      ? { 1: "阶段一 · 新课收尾与主干摸底 (1–1.5h)", 2: "阶段二 · 专题补强与 M6/真题 (3–4h)", 3: "阶段三 · 早08:00限时模考冲刺 (3–4h)" }
-      : { 1: "阶段一 · 新课与主干摸底 (1–1.5h)", 2: "阶段二 · 让路高数/英语保手感 (20–30m)", 3: "阶段三 · 全天高代冲刺 (6–8h)" };
-
-    const badge = $("#todayPhaseBadge");
-    badge.className = `badge p${day.phase}`;
-    badge.textContent = pLabels[day.phase] || "复习日程";
-
-    $("#todayTitle").textContent = `${S.short_name} · ${day.date}（${day.weekday}）任务聚焦 ${day.date === STATE.today ? "· 今日" : ""}`;
-    const bodyEl = $("#todayBody");
-    bodyEl.innerHTML = renderMd(day.task) + `<div style="margin-top:8px;font-size:12.5px;color:var(--text-muted)">对应材料：${escapeHtml(day.materials)}</div>`;
-    typesetMath(bodyEl);
-
-    const matched = matchSlidesForDay(activeSubject, day);
-    $("#todaySlides").innerHTML = matched.length
-      ? matched.map(s => `
-          <button class="btn btn-ghost btn-sm" onclick="openSlidePreview('${activeSubject}', '${s.relpath}')">📄 预览 ${escapeHtml(s.label)} 课件</button>
-          <button class="btn btn-ghost btn-xs" onclick="openSlideNative('${activeSubject}', '${s.relpath}')" title="用系统默认软件打开">↗</button>
-        `).join("")
-      : `<span style="font-size:12.5px;color:var(--text-muted)">当日无特定关联课件，可打开左侧「核心提纲速查」复习。</span>`;
-
-    const btn = $("#btnToggleToday");
-    btn.textContent = day.checked ? "✓ 已完成当日打卡（点击取消）" : "标记当日已完成";
-    btn.className = day.checked ? "btn btn-ok" : "btn btn-primary";
-    const actWrap = $(".focus-actions");
-    if (actWrap) {
-      let openBtn = $("#btnOpenSessionFromFocus");
-      if (!openBtn) {
-        openBtn = document.createElement("button");
-        openBtn.id = "btnOpenSessionFromFocus";
-        openBtn.type = "button";
-        openBtn.className = "btn btn-ghost";
-        actWrap.appendChild(openBtn);
-      }
-      openBtn.textContent = "进入当日复习与刷题 →";
-      openBtn.onclick = () => openStudySession(activeSubject, day.date);
-    }
   }
 
   function renderTimeline() {
@@ -1097,11 +1087,7 @@
 
     $$("#timelineGrid .tday").forEach(el => {
       el.addEventListener("click", () => {
-        selectedDates[activeSubject] = el.dataset.date;
-        renderDaySelector();
-        renderTodayFocus();
-        renderTimeline();
-        replaceCurrentHistoryState();
+        openStudySession(activeSubject, el.dataset.date);
       });
     });
   }
@@ -1239,112 +1225,20 @@
     renderProblemCards(container, S, filtered);
   }
 
-  function renderTrendSVG() {
+  async function renderGradingNotes() {
     const S = curSubj();
-    const mocks = S.progress.mock_scores || [];
-    const goals = S.goal_lines || [85, 90];
-    const W = 420, H = 175, padL = 36, padR = 18, padT = 18, padB = 28;
-    const plotW = W - padL - padR, plotH = H - padT - padB;
-    const yOf = (score) => padT + plotH * (1 - Math.max(0, Math.min(100, score)) / 100);
-    const xOf = (i) => padL + (mocks.length > 1 ? (plotW * i) / (mocks.length - 1) : plotW / 2);
-
-    const gridLevels = Array.from(new Set([60, 80, ...goals, 100])).sort((a, b) => a - b);
-    let grid = "";
-    gridLevels.forEach(v => {
-      const y = yOf(v);
-      const isGoal = goals.includes(v);
-      grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${isGoal ? "var(--ok)" : "var(--border)"}" stroke-dasharray="${isGoal ? "4 3" : ""}" stroke-width="1"/>`;
-      grid += `<text x="${padL - 6}" y="${y}" text-anchor="end" dominant-baseline="middle" fill="${isGoal ? "var(--ok)" : "var(--text-muted)"}" font-size="10.5">${v}</text>`;
-    });
-
-    const validPts = [];
-    let xLabels = "";
-    mocks.forEach((m, i) => {
-      const x = xOf(i);
-      xLabels += `<text x="${x}" y="${H - 8}" text-anchor="middle" fill="var(--text-muted)" font-size="11">${m.id} (${m.date})</text>`;
-      if (m.score !== null && m.score !== "" && !isNaN(Number(m.score))) {
-        validPts.push({ x, y: yOf(Number(m.score)), val: Number(m.score) });
-      }
-    });
-
-    const path = validPts.length >= 2
-      ? `<polyline points="${validPts.map(p => `${p.x},${p.y}`).join(" ")}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>`
-      : "";
-    const circles = validPts.map(p => `
-      <circle cx="${p.x}" cy="${p.y}" r="5" fill="var(--accent)"/>
-      <text x="${p.x}" y="${p.y - 10}" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="700">${p.val}</text>
-    `).join("");
-
-    const emptyHint = validPts.length === 0
-      ? `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="var(--text-muted)" font-size="12">录入模拟卷成绩后自动绘制趋势图</text>`
-      : "";
-
-    $("#trendBox").innerHTML = `
-      <svg width="100%" viewBox="0 0 ${W} ${H}" style="max-height:190px">
-        ${grid}${path}${circles}${xLabels}${emptyHint}
-      </svg>
-    `;
+    $("#gradingTitle").textContent = `${S.name} · 判卷要点与考场提分速查`;
+    $("#gradingSub").textContent = "错误/扣分点 · 更简推荐算法 · 考场验算与秒杀拓展（grading_notes.md）";
+    const bodyEl = $("#gradingNotesBody");
+    bodyEl.innerHTML = "Loading…";
+    const md = await getSubjectGrading(activeSubject);
+    if (!md || !md.trim()) {
+      bodyEl.innerHTML = `<div class="grading-empty">暂无 ${escapeHtml(S.short_name)} 判卷要点；完成阶段一题目并批改生成 <code>grading_notes.md</code> 后会自动在此展示。</div>`;
+      return;
+    }
+    bodyEl.innerHTML = renderMd(md);
+    typesetMath(bodyEl);
   }
-
-  function renderAnalytics() {
-    const S = curSubj();
-    $("#analyticsMockTitle").textContent = `${S.name} · 冲刺模拟卷成绩趋势（目标 ${S.target_score}）`;
-    const pStatus = S.progress.problem_status || {};
-
-    renderTrendSVG();
-    const mocks = S.progress.mock_scores || [];
-    $("#mockInputs").innerHTML = mocks.map((m, idx) => `
-      <div class="mock-box">
-        <div><strong>${m.id}</strong> · ${m.date}</div>
-        <input type="number" min="0" max="100" step="0.5" placeholder="得分 / 100" data-idx="${idx}" value="${m.score ?? ""}" />
-      </div>
-    `).join("");
-
-    $$("#mockInputs input").forEach(inp => {
-      inp.addEventListener("change", async () => {
-        const idx = Number(inp.dataset.idx);
-        const v = inp.value === "" ? null : Math.max(0, Math.min(100, Number(inp.value)));
-        S.progress.mock_scores[idx].score = v;
-        renderTrendSVG();
-        await saveProgress(activeSubject, { mock_scores: S.progress.mock_scores }, "模拟卷成绩已保存");
-      });
-    });
-
-    const pNotes = S.progress.problem_notes || {};
-    const weaks = S.problems.filter(p => ["wrong", "review"].includes(pStatus[p.id]));
-    $("#weakPointsList").innerHTML = weaks.length
-      ? weaks.map(p => {
-          const isWrong = pStatus[p.id] === "wrong";
-          return `
-            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);gap:10px;flex-wrap:wrap">
-              <div>
-                <span class="badge ${isWrong ? "danger" : "warn"}">${isWrong ? "错题" : "待二刷"}</span>
-                <strong>${p.id} · ${escapeHtml(p.title)}</strong>
-                <span class="badge muted">${p.module}</span>
-                ${pNotes[p.id] ? `<div style="font-size:12.5px;color:var(--text-muted);margin-top:2px">笔记：${escapeHtml(pNotes[p.id])}</div>` : ""}
-              </div>
-              <button class="btn btn-ghost btn-xs" onclick="jumpToProblem('${p.id}')">去工作台重做 →</button>
-            </div>
-          `;
-        }).join("")
-      : `<div style="color:var(--text-muted);font-size:13.5px;padding:6px 0">目前暂无标记为「错题」或「待二刷」的题目。做完 Stage 1 题目后在这里会自动汇集薄弱点！</div>`;
-  }
-
-  window.jumpToProblem = (pid) => {
-    replaceCurrentHistoryState();
-    pracIdFilter = null;
-    switchTab("practice", { recordHistory: false });
-    $("#pracModFilter").value = "all";
-    renderProblems();
-    pushCurrentHistoryState(0);
-    setTimeout(() => {
-      const card = document.querySelector(`.prob-card[data-id="${pid}"]`);
-      if (card) {
-        card.scrollIntoView({ behavior: "smooth", block: "center" });
-        card.classList.add("prob-flash");
-      }
-    }, 60);
-  };
 
   /* ========== Tabs, Sidebar, Theme, Drawer ========== */
   function updateTopHeader() {
@@ -1355,7 +1249,7 @@
       overview: [`${subjEn} · Timeline`, `${S.exam.date} · ${S.exam.room} · Target ${S.target_score}`],
       daily: [`${subjEn} · Check-in & Slides`, `Bidirectional sync with study_schedule.md`],
       practice: [`${subjEn} · Practice Workbench`, `Stage 1 Diagnostic Bank (${S.problems.length} problems)`],
-      analytics: [`${subjEn} · Analytics & Errors`, `Mock score trend & concentrated error log`],
+      grading: [`${subjEn} · Grading Notes`, `判卷要点、错因复盘与考场秒杀速查`],
       english: ["WordPulse · Academic English II", "12/29 08:00 · Room 1102 · Vocabulary Trainer"],
       politics: ["Politics · Exam Overview", "12/30 14:00 · Room 3103 · Sprint Cadence"],
       session: [`${subjEn} · Study Session`, `${sessionState?.date || ""} · Core Knowledge & Assigned Practice`],
@@ -1363,9 +1257,41 @@
     const [t, sub] = titles[activeTab] || titles.home;
     if ($("#pageTitle")) $("#pageTitle").textContent = t;
     if ($("#pageSub")) $("#pageSub").textContent = sub;
-    if ($("#homeDaySelector")) {
-      $("#homeDaySelector").style.display = activeTab === "home" ? "" : "none";
+  }
+
+  function updateBrandSwitcher() {
+    const btn = $("#btnBrandSwitcher");
+    const titleEl = $("#brandTitle");
+    if (!btn || !titleEl) return;
+
+    let activeKey = activeSubject;
+    if (activeTab === "home") {
+      activeKey = "home";
+      btn.classList.remove("has-subject");
+      titleEl.innerHTML = "Academic<br>Atelier";
+    } else if (activeTab === "english") {
+      activeKey = "english";
+      btn.classList.add("has-subject");
+      titleEl.textContent = "Academic English";
+    } else if (activeTab === "politics") {
+      activeKey = "politics";
+      btn.classList.add("has-subject");
+      titleEl.textContent = "Politics";
+    } else {
+      btn.classList.add("has-subject");
+      titleEl.textContent = enName(activeSubject);
     }
+
+    $$("#brandSwitcherMenu .brand-menu-item").forEach(item => {
+      item.classList.toggle("active", item.dataset.switch === activeKey);
+    });
+  }
+
+  function closeBrandMenu() {
+    const menu = $("#brandSwitcherMenu");
+    const btn = $("#btnBrandSwitcher");
+    if (menu) menu.hidden = true;
+    if (btn) btn.setAttribute("aria-expanded", "false");
   }
 
   function switchTab(name, opts = {}) {
@@ -1381,6 +1307,7 @@
     $$(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === name));
     $$(".tab-panel").forEach(p => p.classList.toggle("active", p.id === `tab-${name}`));
     updateTopHeader();
+    updateBrandSwitcher();
     renderCountdown();
     renderGlobalExamStrip();
     renderVisibleTab();
@@ -1432,8 +1359,6 @@
       TAB_DIRTY.home = false;
     } else if (activeTab === "overview" && TAB_DIRTY.overview) {
       renderKPIs();
-      renderDaySelector();
-      renderTodayFocus();
       renderTimeline();
       TAB_DIRTY.overview = false;
     } else if (activeTab === "daily" && TAB_DIRTY.daily) {
@@ -1443,15 +1368,17 @@
     } else if (activeTab === "practice" && TAB_DIRTY.practice) {
       renderProblems();
       TAB_DIRTY.practice = false;
-    } else if (activeTab === "analytics" && TAB_DIRTY.analytics) {
-      renderAnalytics();
-      TAB_DIRTY.analytics = false;
+    } else if (activeTab === "grading" && TAB_DIRTY.grading) {
+      renderGradingNotes();
+      TAB_DIRTY.grading = false;
     }
   }
 
   function renderAll() {
     markAllTabsDirty();
     updateTopHeader();
+    updateBrandSwitcher();
+    updateNavPills();
     renderCountdown();
     renderGlobalExamStrip();
     renderVisibleTab();
@@ -1497,7 +1424,47 @@
       if ($("#themeLabel")) $("#themeLabel").textContent = next === "dark" ? "Light Mode" : "Dark Mode";
     });
 
+    $("#btnBrandSwitcher")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const menu = $("#brandSwitcherMenu");
+      if (!menu) return;
+      const open = menu.hidden;
+      menu.hidden = !open;
+      $("#btnBrandSwitcher").setAttribute("aria-expanded", String(open));
+    });
+
+    $$("#brandSwitcherMenu .brand-menu-item").forEach(item => {
+      item.addEventListener("click", () => {
+        const target = item.dataset.switch;
+        closeBrandMenu();
+        if (target === "home" || target === "english" || target === "politics") {
+          switchTab(target);
+          return;
+        }
+        if (target === "am" || target === "la") {
+          if (target === activeSubject && !["home", "english", "politics", "session"].includes(activeTab)) return;
+          replaceCurrentHistoryState();
+          activeSubject = target;
+          localStorage.setItem("fc26_subject", target);
+          if (["home", "english", "politics", "session"].includes(activeTab)) {
+            switchTab("overview", { recordHistory: false });
+          }
+          renderAll();
+          window.scrollTo(0, 0);
+          pushCurrentHistoryState(0);
+        }
+      });
+    });
+
+    document.addEventListener("click", (e) => {
+      const menu = $("#brandSwitcherMenu");
+      if (menu && !menu.hidden && !e.target.closest(".sb-header")) {
+        closeBrandMenu();
+      }
+    });
+
     $("#btnSidebarToggle").addEventListener("click", () => {
+      closeBrandMenu();
       const collapsed = $("#appLayout").classList.toggle("sb-collapsed");
       localStorage.setItem("la26_sb_collapsed", collapsed ? "1" : "0");
       $("#btnSidebarToggle").setAttribute("aria-expanded", String(!collapsed));
@@ -1512,28 +1479,6 @@
       $("#sbMobileBackdrop").classList.toggle("open");
     });
     $("#sbMobileBackdrop").addEventListener("click", closeMobileSb);
-
-    $("#homeDaySelector").addEventListener("change", (e) => {
-      homeSelectedDate = e.target.value;
-      renderHome();
-      replaceCurrentHistoryState();
-    });
-
-    $("#daySelector").addEventListener("change", (e) => {
-      selectedDates[activeSubject] = e.target.value;
-      renderTodayFocus();
-      renderTimeline();
-      replaceCurrentHistoryState();
-    });
-
-    $("#btnToggleToday").addEventListener("click", async () => {
-      const S = curSubj();
-      const day = S.schedule.find(d => d.date === selectedDates[activeSubject]);
-      if (!day) return;
-      const next = !day.checked;
-      await saveProgress(activeSubject, { schedule_checks: { [day.date]: next } }, `${S.short_name} ${day.date} ${next ? "已打卡" : "已取消打卡"}`);
-      renderAll();
-    });
 
     $$("#scheduleFilters .chip").forEach(ch => {
       ch.addEventListener("click", () => {
@@ -1591,6 +1536,7 @@
 
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
+      closeBrandMenu();
       if ($("#notesDrawer")?.classList.contains("open")) {
         closeNotes();
       }

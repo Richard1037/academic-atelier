@@ -44,6 +44,7 @@ SUBJECTS_META = {
         "final_dir": AM_FINAL_DIR,
         "schedule_path": os.path.join(AM_FINAL_DIR, "study_schedule.md"),
         "notes_path": os.path.join(AM_FINAL_DIR, "notes_core.md"),
+        "grading_path": os.path.join(AM_FINAL_DIR, "grading_notes.md"),
         "exam": {
             "name": "高等数学Ⅰ",
             "date": "2026-12-28 08:00",
@@ -69,6 +70,7 @@ SUBJECTS_META = {
         "final_dir": LA_FINAL_DIR,
         "schedule_path": os.path.join(LA_FINAL_DIR, "study_schedule.md"),
         "notes_path": os.path.join(LA_FINAL_DIR, "notes_core.md"),
+        "grading_path": os.path.join(LA_FINAL_DIR, "grading_notes.md"),
         "exam": {
             "name": "高等代数Ⅰ（计算机类）",
             "date": "2027-01-04 14:00",
@@ -605,6 +607,18 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 with open(notes_path, "r", encoding="utf-8") as f:
                     content = f.read()
             return self.send_json({"subject": subj, "content": content})
+
+        if path == "/api/grading":
+            qs = urllib.parse.parse_qs(parsed.query)
+            subj_id = qs.get("subject", ["la"])[0]
+            if subj_id not in SUBJECTS_META:
+                subj_id = "la"
+            gpath = SUBJECTS_META[subj_id]["grading_path"]
+            content = ""
+            if os.path.exists(gpath):
+                with open(gpath, "r", encoding="utf-8") as f:
+                    content = f.read()
+            return self.send_json({"subject": subj_id, "content": content})
 
         if path.startswith("/files/"):
             rest = path[len("/files/"):]

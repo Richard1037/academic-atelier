@@ -15,21 +15,45 @@
     <!-- Collapsible Sidebar (Click Logo to Toggle) -->
     <aside class="sidebar" id="sidebar" aria-label="Primary Navigation">
       <div class="sb-header">
-        <button type="button" class="sb-brand-btn" id="btnSidebarToggle" aria-expanded="true" title="Click to collapse / expand sidebar">
-          <span class="brand-icon" aria-hidden="true">
-            <svg class="brand-svg" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M6.5 18.5V10C6.5 8.067 8.067 6.5 10 6.5H18.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
-              <path d="M25.5 13.5V22C25.5 23.933 23.933 25.5 22 25.5H13.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
-              <rect class="brand-core" x="12.75" y="12.75" width="6.5" height="6.5" rx="1.4" stroke="currentColor" stroke-width="2"/>
-            </svg>
-          </span>
-          <span class="sb-brand-text">
-            <span class="sb-title">Academic<br>Atelier</span>
-          </span>
-          <span class="sb-collapse-cue" aria-hidden="true">
+        <div class="sb-header-row">
+          <button type="button" class="sb-brand-btn" id="btnBrandSwitcher" aria-haspopup="menu" aria-expanded="false" title="Switch subject">
+            <span class="brand-icon" aria-hidden="true">
+              <svg class="brand-svg" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M6.5 18.5V10C6.5 8.067 8.067 6.5 10 6.5H18.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+                <path d="M25.5 13.5V22C25.5 23.933 23.933 25.5 22 25.5H13.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+                <rect class="brand-core" x="12.75" y="12.75" width="6.5" height="6.5" rx="1.4" stroke="currentColor" stroke-width="2"/>
+              </svg>
+            </span>
+            <span class="sb-brand-text">
+              <span class="sb-kicker" id="brandKicker">ACADEMIC ATELIER</span>
+              <span class="sb-title" id="brandTitle">Academic<br>Atelier</span>
+            </span>
+            <span class="sb-switch-caret" aria-hidden="true">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg>
+            </span>
+          </button>
+          <button type="button" class="sb-collapse-btn" id="btnSidebarToggle" aria-expanded="true" title="Collapse / expand sidebar" aria-label="Collapse or expand sidebar">
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5 5.5 8 10 12.5"/></svg>
-          </span>
-        </button>
+          </button>
+        </div>
+        <div class="brand-menu" id="brandSwitcherMenu" role="menu" hidden>
+          <button type="button" class="brand-menu-item" role="menuitem" data-switch="home">
+            <span class="brand-menu-dot"></span><span>Home Overview</span>
+          </button>
+          <div class="brand-menu-sep"></div>
+          <button type="button" class="brand-menu-item" role="menuitem" data-switch="am">
+            <span class="brand-menu-dot"></span><span>Calculus I</span>
+          </button>
+          <button type="button" class="brand-menu-item" role="menuitem" data-switch="la">
+            <span class="brand-menu-dot"></span><span>Linear Algebra I</span>
+          </button>
+          <button type="button" class="brand-menu-item" role="menuitem" data-switch="english">
+            <span class="brand-menu-dot"></span><span>Academic English</span>
+          </button>
+          <button type="button" class="brand-menu-item" role="menuitem" data-switch="politics">
+            <span class="brand-menu-dot"></span><span>Politics</span>
+          </button>
+        </div>
       </div>
 
       <nav class="sb-nav" role="tablist">
@@ -63,11 +87,11 @@
           <span class="sb-pill" id="navPracPill">0/0</span>
         </button>
 
-        <button type="button" class="sb-item tab" data-tab="analytics" data-tip="Analytics & Errors" aria-label="Analytics & Errors">
+        <button type="button" class="sb-item tab" data-tab="grading" data-tip="Grading Notes" aria-label="Grading Notes">
           <span class="sb-ico" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-4 3.5 3.5L20 8"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
           </span>
-          <span class="sb-label">Analytics &amp; Errors</span>
+          <span class="sb-label">Grading Notes</span>
         </button>
 
         <button type="button" class="sb-item" id="btnNotes" data-tip="Quick Notes" aria-label="Quick Notes">
@@ -110,7 +134,6 @@
           </div>
         </div>
         <div class="topbar-right">
-          <select id="homeDaySelector" class="select-pill" title="Switch target date"></select>
           <div class="countdown-pill" id="mainCountdown">
             <span class="dot"></span>
             <span id="countdownText">CALCULATING…</span>
@@ -133,26 +156,11 @@
         <section class="tab-panel" id="tab-overview">
           <div class="kpi-grid" id="kpiGrid"></div>
 
-          <div class="card focus-card">
-            <div class="card-head">
-              <div>
-                <span class="badge" id="todayPhaseBadge">PHASE 01</span>
-                <h2 class="card-title" id="todayTitle">Daily Focus</h2>
-              </div>
-              <select id="daySelector" class="select-sm" title="Switch date"></select>
-            </div>
-            <div class="focus-body math-content" id="todayBody"></div>
-            <div class="focus-slides" id="todaySlides"></div>
-            <div class="focus-actions">
-              <button type="button" class="btn btn-primary" id="btnToggleToday">Mark Day Complete</button>
-            </div>
-          </div>
-
           <div class="card">
             <div class="card-head">
               <div>
                 <h2 class="card-title" id="timelineTitle">Three-Phase Battle Timeline</h2>
-                <p class="card-sub">Click any date card to inspect tasks; check-ins sync bidirectionally with study_schedule.md</p>
+                <p class="card-sub">Click any date tile to jump directly into that day’s study session</p>
               </div>
               <div class="legend" id="timelineLegend"></div>
             </div>
@@ -222,27 +230,16 @@
           </div>
         </section>
 
-        <!-- TAB 4: Analytics & Mocks -->
-        <section class="tab-panel" id="tab-analytics">
+        <!-- TAB 4: Grading Notes -->
+        <section class="tab-panel" id="tab-grading">
           <div class="card">
             <div class="card-head">
               <div>
-                <h2 class="card-title" id="analyticsMockTitle">Mock Exam Score Trend</h2>
-                <p class="card-sub" id="analyticsMockSub">Log mock scores to visualize readiness curve against target lines</p>
+                <h2 class="card-title" id="gradingTitle">Grading Notes</h2>
+                <p class="card-sub" id="gradingSub">判卷要点、错因复盘与考场秒杀速查（grading_notes.md）</p>
               </div>
             </div>
-            <div class="trend-box" id="trendBox"></div>
-            <div class="mock-inputs" id="mockInputs"></div>
-          </div>
-
-          <div class="card">
-            <div class="card-head">
-              <div>
-                <h2 class="card-title">Error Log &amp; Weak Points</h2>
-                <p class="card-sub">Problems marked as Error or Review are automatically aggregated here</p>
-              </div>
-            </div>
-            <div id="weakPointsList"></div>
+            <div class="grading-body math-content" id="gradingNotesBody">Loading…</div>
           </div>
         </section>
 
