@@ -55,6 +55,8 @@
     };
 
     let text = String(md).replace(/\r\n/g, "\n");
+    text = text.replace(/\\\[([\s\S]*?)\\\]/g, (_, inner) => protect(`$$${inner}$$`));
+    text = text.replace(/\\\(([^\n]+?)\\\)/g, (_, inner) => protect(`$${inner}$`));
     text = text.replace(/\$\$[\s\S]*?\$\$/g, protect);
     text = text.replace(/\$[^$\n]+?\$/g, protect);
 
@@ -144,7 +146,9 @@
   const KATEX_OPTS = {
     delimiters: [
       { left: "$$", right: "$$", display: true },
+      { left: "\\[", right: "\\]", display: true },
       { left: "$", right: "$", display: false },
+      { left: "\\(", right: "\\)", display: false },
     ],
     throwOnError: false,
   };
@@ -868,22 +872,14 @@
     }
 
     ui.resultBox.hidden = false;
-    let thinking = "";
     let rawAnswer = "";
-    let lastPaint = 0;
-
-    const paint = (force = false) => {
-      const now = performance.now();
-      if (!force && now - lastPaint < 350) return;
-      lastPaint = now;
-      if (thinking) {
-        ui.thinkingBox.hidden = false;
-        ui.thinkingBody.textContent = thinking;
-      }
-      const visible = stripGradingNoteBlock(rawAnswer);
-      ui.answerEl.innerHTML = renderMd(visible || (thinking ? "_正在深度思考中…_" : "_等待模型输出…_"));
-      if (force) typesetMath(ui.answerEl);
+    let statusPhase = "";
+    const setStatus = (phase, text) => {
+      if (statusPhase === phase) return;
+      statusPhase = phase;
+      ui.answerEl.innerHTML = `<div style="color:var(--text-muted);font-size:13px">${text}</div>`;
     };
+    setStatus("init", "正在连接模型…");
 
     const reader = res.body.getReader();
     const decoder = new TextDecoder("utf-8");
@@ -904,20 +900,25 @@
           const json = JSON.parse(dataStr);
           const delta = json.choices?.[0]?.delta;
           if (!delta) continue;
-          if (delta.reasoning_content) thinking += delta.reasoning_content;
-          if (delta.content) rawAnswer += delta.content;
-          paint(false);
+          if (delta.reasoning_content && !rawAnswer) {
+            setStatus("thinking", "正在推理与核验步骤，稍后直接输出批改结论…");
+          }
+          if (delta.content) {
+            rawAnswer += delta.content;
+            setStatus("answering", "正在生成批改结果…");
+          }
         } catch {}
       }
     }
 
-    paint(true);
     const visibleAnswer = stripGradingNoteBlock(rawAnswer);
+    ui.answerEl.innerHTML = renderMd(visibleAnswer || "_模型未返回内容_");
+    typesetMath(ui.answerEl);
+
     const compactBody = extractGradingNoteBlock(rawAnswer);
     const syncRes = await commitGradingToNotesAndGitHub(subjId, prob, compactBody);
     saveAiGrade(subjId, prob.id, {
       answer: visibleAnswer,
-      thinking,
       noteBlock: compactBody,
       title: prob.title,
       updatedAt: new Date().toISOString(),
@@ -1155,10 +1156,6 @@
         <button type="button" class="btn btn-ghost btn-xs btn-ai-clear" hidden>清空图片</button>
       </div>
       <div class="ai-result-box" ${cached ? "" : "hidden"}>
-        <details class="ai-thinking" ${cached?.thinking ? "" : "hidden"}>
-          <summary>思考过程（点击展开）</summary>
-          <div class="ai-thinking-body">${cached?.thinking ? escapeHtml(cached.thinking) : ""}</div>
-        </details>
         <div class="ai-answer math-content">${cached?.answer ? renderMd(cached.answer) : ""}</div>
       </div>
     `;
@@ -1171,8 +1168,6 @@
     const stopBtn = panel.querySelector(".btn-ai-stop");
     const clearBtn = panel.querySelector(".btn-ai-clear");
     const resultBox = panel.querySelector(".ai-result-box");
-    const thinkingBox = panel.querySelector("details.ai-thinking");
-    const thinkingBody = panel.querySelector(".ai-thinking-body");
     const answerEl = panel.querySelector(".ai-answer");
 
     if (cached?.answer) typesetMath(answerEl);
@@ -1253,9 +1248,6 @@
       runBtn.disabled = true;
       runBtn.textContent = "批改中…";
       stopBtn.hidden = false;
-      thinkingBox.hidden = true;
-      thinkingBody.textContent = "";
-      answerEl.innerHTML = "_正在连接模型…_";
       resultBox.hidden = false;
       try {
         const syncRes = await runAiGrading(
@@ -1263,7 +1255,7 @@
           prob,
           images,
           noteInput.value.trim(),
-          { resultBox, thinkingBox, thinkingBody, answerEl },
+          { resultBox, answerEl },
           abortCtrl.signal
         );
         const leftBar = card.querySelector(".prob-ai-bar-left");
