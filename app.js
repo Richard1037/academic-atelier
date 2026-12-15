@@ -361,6 +361,7 @@
   const AI_SETTINGS_KEY = "aa_ai_settings_v1";
   const AI_GRADES_KEY = "aa_ai_grades_v1";
   const GRADING_MD_KEY = "aa_grading_md_v1";
+  const GRADING_SYNC_KEY = "aa_grading_sync_v1";
   const DEFAULT_AI_SETTINGS = {
     baseUrl: "https://api.deepseek.com",
     apiKey: "",
@@ -368,6 +369,69 @@
     ghToken: "",
     ghRepo: "Richard1037/academic-atelier",
   };
+
+  function loadGradingSyncState() {
+    try {
+      return JSON.parse(localStorage.getItem(GRADING_SYNC_KEY) || "{}");
+    } catch {
+      return {};
+    }
+  }
+
+  function saveGradingSyncState(subjId, info) {
+    const all = loadGradingSyncState();
+    all[subjId] = info;
+    try {
+      localStorage.setItem(GRADING_SYNC_KEY, JSON.stringify(all));
+    } catch {}
+    updateGradingSyncBadge(subjId);
+  }
+
+  function updateGradingSyncBadge(subjId) {
+    if (subjId !== activeSubject) return;
+    const badge = $("#gradingSyncBadge");
+    const syncBtn = $("#btnSyncGradingNow");
+    if (!badge) return;
+    const info = loadGradingSyncState()[subjId];
+    const hasLocal = Boolean(loadLocalGradingOverlay()[subjId]);
+
+    if (!info && !hasLocal) {
+      badge.className = "badge ok";
+      badge.textContent = "✓ 已与 GitHub 同步";
+      badge.removeAttribute("title");
+      if (syncBtn) syncBtn.hidden = true;
+      return;
+    }
+
+    const st = info?.status || (hasLocal ? "local_only" : "synced");
+    if (st === "syncing") {
+      badge.className = "badge p1";
+      badge.textContent = "↻ 正在同步 GitHub…";
+      badge.removeAttribute("title");
+      if (syncBtn) syncBtn.hidden = true;
+    } else if (st === "synced") {
+      badge.className = "badge ok";
+      badge.textContent = `✓ 已同步 GitHub${info?.time ? ` · ${info.time}` : ""}`;
+      badge.removeAttribute("title");
+      if (syncBtn) syncBtn.hidden = true;
+    } else if (st === "error") {
+      badge.className = "badge danger";
+      badge.textContent = "✕ GitHub 同步失败";
+      if (info?.detail) badge.title = info.detail;
+      if (syncBtn) {
+        syncBtn.hidden = false;
+        syncBtn.textContent = "重试同步";
+      }
+    } else {
+      badge.className = "badge warn";
+      badge.textContent = "● 仅本地（未同步 GitHub）";
+      badge.removeAttribute("title");
+      if (syncBtn) {
+        syncBtn.hidden = false;
+        syncBtn.textContent = "立即同步到 GitHub";
+      }
+    }
+  }
 
   function loadAiSettings() {
     try {
@@ -431,8 +495,85 @@
     if ($("#ghToken")) $("#ghToken").value = cfg.ghToken || "";
     if ($("#ghRepo")) $("#ghRepo").value = cfg.ghRepo || "";
     $("#aiSettingsBackdrop")?.classList.add("open");
+    const testRes = $("#aiTestResult");
+    if (testRes) {
+      testRes.hidden = true;
+      testRes.innerHTML = "";
+    }
     const dlg = $("#aiSettingsModal");
     if (dlg) dlg.hidden = false;
+  }
+
+  async function testAiAndGitHubConnection() {
+    const out = $("#aiTestResult");
+    const btn = $("#btnTestAiConn");
+    if (!out) return;
+    const baseUrl = ($("#aiBaseUrl")?.value || "").trim() || DEFAULT_AI_SETTINGS.baseUrl;
+    const apiKey = ($("#aiApiKey")?.value || "").trim();
+    const model = ($("#aiModel")?.value || "").trim() || DEFAULT_AI_SETTINGS.model;
+    const ghToken = ($("#ghToken")?.value || "").trim();
+    const ghRepo = ($("#ghRepo")?.value || "").trim() || DEFAULT_AI_SETTINGS.ghRepo;
+
+    out.hidden = false;
+    out.innerHTML = `<div class="muted">正在检测模型与 GitHub 连接…</div>`;
+    if (btn) btn.disabled = true;
+
+    const lines = [];
+    if (!apiKey) {
+      lines.push(`<div class="err">✗ 模型：请先填写 API Key</div>`);
+    } else {
+      const t0 = performance.now();
+      try {
+        const res = await fetch(buildChatEndpoint(baseUrl), {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${apiKey}`,
+          },
+          body: JSON.stringify({
+            model,
+            messages: [{ role: "user", content: "Reply OK" }],
+            max_tokens: 16,
+            stream: false,
+          }),
+        });
+        const ms = Math.round(performance.now() - t0);
+        if (res.ok) {
+          lines.push(`<div class="ok">✓ 模型 (${escapeHtml(model)}) 连接正常 · ${ms}ms</div>`);
+        } else {
+          const errTxt = await res.text().catch(() => "");
+          lines.push(`<div class="err">✗ 模型异常：HTTP ${res.status} ${escapeHtml(errTxt.slice(0, 100))}</div>`);
+        }
+      } catch (err) {
+        lines.push(`<div class="err">✗ 模型连接失败：${escapeHtml(err.message || "网络或跨域 CORS 受限")}</div>`);
+      }
+    }
+
+    if (!ghToken) {
+      lines.push(`<div class="muted">— GitHub：未填写 Token（仅本地浏览器保存）</div>`);
+    } else {
+      try {
+        const res = await fetch(`https://api.github.com/repos/${ghRepo}`, {
+          headers: {
+            Authorization: `Bearer ${ghToken}`,
+            Accept: "application/vnd.github+json",
+          },
+          cache: "no-store",
+        });
+        if (res.ok) {
+          const repoInfo = await res.json();
+          const canPush = repoInfo.permissions?.push;
+          lines.push(`<div class="${canPush === false ? "err" : "ok"}">${canPush === false ? "✕" : "✓"} GitHub (${escapeHtml(ghRepo)}) ${canPush === false ? "无写入权限，请检查 Token 权限" : "连接正常（具备写入权限）"}</div>`);
+        } else {
+          lines.push(`<div class="err">✗ GitHub 异常：HTTP ${res.status}（请检查 Token 或仓库名）</div>`);
+        }
+      } catch (err) {
+        lines.push(`<div class="err">✗ GitHub 连接失败：${escapeHtml(err.message || "网络异常")}</div>`);
+      }
+    }
+
+    out.innerHTML = lines.join("");
+    if (btn) btn.disabled = false;
   }
 
   function closeAiSettingsModal() {
@@ -542,11 +683,14 @@
     }
 
     const cfg = loadAiSettings();
+    const nowTime = new Date().toTimeString().slice(0, 5);
     if (!cfg.ghToken || !cfg.ghToken.trim()) {
+      saveGradingSyncState(subjId, { status: "local_only", time: nowTime });
       showToast(`${prob.id} 已写入本地 Grading Notes（未配置 GitHub Token）`);
       return { synced: false, reason: "no_token" };
     }
 
+    saveGradingSyncState(subjId, { status: "syncing", time: nowTime });
     const repo = (cfg.ghRepo || "Richard1037/academic-atelier").trim();
     const apiPath = `https://api.github.com/repos/${repo}/contents/data/grading_${subjId}.json`;
     const headers = {
@@ -588,12 +732,64 @@
         const errTxt = await putRes.text();
         throw new Error(`GitHub PUT ${putRes.status}: ${errTxt.slice(0, 120)}`);
       }
+      saveGradingSyncState(subjId, { status: "synced", time: new Date().toTimeString().slice(0, 5) });
       showToast(`✓ ${prob.id} 已自动写入 Grading Notes 并同步至 GitHub`);
       return { synced: true };
     } catch (err) {
       console.warn("GitHub sync failed:", err);
+      saveGradingSyncState(subjId, { status: "error", time: nowTime, detail: err.message });
       showToast(`已写入本地 Grading Notes，GitHub 同步失败：${err.message}`);
       return { synced: false, reason: err.message };
+    }
+  }
+
+  async function syncCurrentGradingToGitHub(subjId) {
+    const cfg = loadAiSettings();
+    if (!cfg.ghToken || !cfg.ghToken.trim()) {
+      openAiSettingsModal();
+      showToast("请先配置 GitHub Token");
+      return;
+    }
+    const md = await getSubjectGrading(subjId);
+    const nowTime = new Date().toTimeString().slice(0, 5);
+    saveGradingSyncState(subjId, { status: "syncing", time: nowTime });
+    const repo = (cfg.ghRepo || "Richard1037/academic-atelier").trim();
+    const apiPath = `https://api.github.com/repos/${repo}/contents/data/grading_${subjId}.json`;
+    const headers = {
+      Authorization: `Bearer ${cfg.ghToken.trim()}`,
+      Accept: "application/vnd.github+json",
+      "Content-Type": "application/json",
+    };
+    try {
+      let sha = null;
+      const getRes = await fetch(apiPath, { headers, cache: "no-store" });
+      if (getRes.ok) {
+        const meta = await getRes.json();
+        sha = meta.sha;
+      } else if (getRes.status !== 404) {
+        throw new Error(`GitHub GET ${getRes.status}`);
+      }
+      const payloadJson = JSON.stringify({ subject: subjId, content: md }, null, 2);
+      const putBody = {
+        message: `chore(grading): sync ${subjId} grading notes`,
+        content: utf8ToBase64(payloadJson),
+      };
+      if (sha) putBody.sha = sha;
+      const putRes = await fetch(apiPath, { method: "PUT", headers, body: JSON.stringify(putBody) });
+      if (!putRes.ok) {
+        const errTxt = await putRes.text();
+        throw new Error(`GitHub PUT ${putRes.status}: ${errTxt.slice(0, 120)}`);
+      }
+      const allGrades = loadAiGrades();
+      if (allGrades[subjId]) {
+        Object.values(allGrades[subjId]).forEach(rec => { if (rec) rec.synced = true; });
+        try { localStorage.setItem(AI_GRADES_KEY, JSON.stringify(allGrades)); } catch {}
+      }
+      saveGradingSyncState(subjId, { status: "synced", time: new Date().toTimeString().slice(0, 5) });
+      showToast("✓ Grading Notes 已同步至 GitHub");
+    } catch (err) {
+      saveGradingSyncState(subjId, { status: "error", time: nowTime, detail: err.message });
+      showToast(`GitHub 同步失败：${err.message}`);
     }
   }
 
@@ -913,7 +1109,7 @@
           <div class="prob-ai-bar">
             <div class="prob-ai-bar-left">
               <button type="button" class="btn btn-ghost btn-xs btn-ai-toggle" data-id="${p.id}">✨ AI 批改</button>
-              ${cached ? `<span class="badge ok ai-cached-badge">✓ 已批改</span>` : ""}
+              ${cached ? `<span class="badge ${cached.synced ? "ok" : "warn"} ai-cached-badge">${cached.synced ? "✓ 已批改 · 已同步 GitHub" : "✓ 已批改 · 仅本地未同步"}</span>` : ""}
             </div>
           </div>
           <div class="prob-ai-panel" data-panel-id="${p.id}" hidden></div>
@@ -1062,7 +1258,7 @@
       answerEl.innerHTML = "_正在连接模型…_";
       resultBox.hidden = false;
       try {
-        await runAiGrading(
+        const syncRes = await runAiGrading(
           subjId,
           prob,
           images,
@@ -1071,11 +1267,15 @@
           abortCtrl.signal
         );
         const leftBar = card.querySelector(".prob-ai-bar-left");
-        if (leftBar && !leftBar.querySelector(".ai-cached-badge")) {
-          const badge = document.createElement("span");
-          badge.className = "badge ok ai-cached-badge";
-          badge.textContent = "✓ 已批改";
-          leftBar.appendChild(badge);
+        if (leftBar) {
+          let badge = leftBar.querySelector(".ai-cached-badge");
+          if (!badge) {
+            badge = document.createElement("span");
+            leftBar.appendChild(badge);
+          }
+          const isSynced = Boolean(syncRes?.synced);
+          badge.className = `badge ${isSynced ? "ok" : "warn"} ai-cached-badge`;
+          badge.textContent = isSynced ? "✓ 已批改 · 已同步 GitHub" : "✓ 已批改 · 仅本地未同步";
         }
       } catch (err) {
         if (err.name === "AbortError") {
@@ -1805,6 +2005,7 @@
     const S = curSubj();
     $("#gradingTitle").textContent = `${S.name} · 判卷要点与考场提分速查`;
     $("#gradingSub").textContent = "错误/扣分点 · 更简推荐算法 · 考场验算与秒杀拓展（grading_notes.md）";
+    updateGradingSyncBadge(activeSubject);
     const bodyEl = $("#gradingNotesBody");
     bodyEl.innerHTML = "Loading…";
     const md = await getSubjectGrading(activeSubject);
@@ -2110,6 +2311,8 @@
     $("#btnAiSettings")?.addEventListener("click", openAiSettingsModal);
     $("#btnCloseAiSettings")?.addEventListener("click", closeAiSettingsModal);
     $("#aiSettingsBackdrop")?.addEventListener("click", closeAiSettingsModal);
+    $("#btnTestAiConn")?.addEventListener("click", testAiAndGitHubConnection);
+    $("#btnSyncGradingNow")?.addEventListener("click", () => syncCurrentGradingToGitHub(activeSubject));
     $("#btnSaveAiSettings")?.addEventListener("click", () => {
       const cfg = {
         baseUrl: ($("#aiBaseUrl")?.value || "").trim() || DEFAULT_AI_SETTINGS.baseUrl,

@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
-  <link rel="stylesheet" href="./styles.css?v=20261216a" />
+  <link rel="stylesheet" href="./styles.css?v=20261216b" />
 </head>
 <body>
   <div class="layout" id="appLayout">
@@ -245,6 +245,10 @@
                 <h2 class="card-title" id="gradingTitle">Grading Notes</h2>
                 <p class="card-sub" id="gradingSub">判卷要点、错因复盘与考场秒杀速查（grading_notes.md）</p>
               </div>
+              <div class="filter-controls">
+                <span class="badge ok" id="gradingSyncBadge">✓ 已与 GitHub 同步</span>
+                <button type="button" class="btn btn-ghost btn-xs" id="btnSyncGradingNow" hidden>立即同步到 GitHub</button>
+              </div>
             </div>
             <div class="grading-body math-content" id="gradingNotesBody">Loading…</div>
           </div>
@@ -367,8 +371,10 @@
         <input type="text" class="field-input" id="ghRepo" placeholder="Richard1037/academic-atelier" />
       </div>
       <p class="field-hint">所有密钥仅保存在当前浏览器的 localStorage 中，绝不会上传或写入代码仓库。</p>
+      <div class="ai-test-result" id="aiTestResult" hidden></div>
     </div>
     <div class="modal-foot">
+      <button type="button" class="btn btn-ghost" id="btnTestAiConn">测试连接</button>
       <button type="button" class="btn btn-primary" id="btnSaveAiSettings">Save Settings</button>
     </div>
   </div>
@@ -376,6 +382,6 @@
   <!-- Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="./app.js?v=20261216a"></script>
+  <script src="./app.js?v=20261216b"></script>
 </body>
 </html>

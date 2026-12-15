@@ -1373,6 +1373,22 @@ details.ai-thinking summary {
 .ai-answer { font-size: 13.5px; line-height: 1.7; }
 .ai-answer h3 { font-size: 14px; margin: 12px 0 6px; color: var(--accent); }
 .ai-answer h3:first-child { margin-top: 0; }
+
+.ai-test-result {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  line-height: 1.6;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ai-test-result[hidden] { display: none; }
+.ai-test-result .ok { color: var(--ok); font-weight: 600; }
+.ai-test-result .err { color: var(--danger); font-weight: 600; }
+.ai-test-result .muted { color: var(--text-muted); }
 .prob-card:hover { border-color: var(--border-hover); }
 .prob-head {
   display: flex;
