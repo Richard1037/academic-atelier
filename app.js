@@ -343,15 +343,391 @@
 
   async function getSubjectGrading(subjId) {
     if (subjId in GRADING_CACHE) return GRADING_CACHE[subjId];
+    let remoteContent = "";
     try {
       const data = IS_STATIC
         ? await apiGet(`./data/grading_${subjId}.json`)
         : await apiGet(`/api/grading?subject=${subjId}`);
-      GRADING_CACHE[subjId] = data.content || "";
+      remoteContent = data.content || "";
     } catch {
-      GRADING_CACHE[subjId] = "";
+      remoteContent = "";
     }
+    const localOverlay = loadLocalGradingOverlay()[subjId] || "";
+    GRADING_CACHE[subjId] = localOverlay.length >= remoteContent.length ? localOverlay : remoteContent;
     return GRADING_CACHE[subjId];
+  }
+
+  /* ========== AI Settings, Vision Grader & Auto GitHub Sync ========== */
+  const AI_SETTINGS_KEY = "aa_ai_settings_v1";
+  const AI_GRADES_KEY = "aa_ai_grades_v1";
+  const GRADING_MD_KEY = "aa_grading_md_v1";
+  const DEFAULT_AI_SETTINGS = {
+    baseUrl: "https://api.deepseek.com",
+    apiKey: "",
+    model: "deepseek-flash",
+    ghToken: "",
+    ghRepo: "Richard1037/academic-atelier",
+  };
+
+  function loadAiSettings() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(AI_SETTINGS_KEY) || "{}");
+      return { ...DEFAULT_AI_SETTINGS, ...raw };
+    } catch {
+      return { ...DEFAULT_AI_SETTINGS };
+    }
+  }
+
+  function saveAiSettings(cfg) {
+    localStorage.setItem(AI_SETTINGS_KEY, JSON.stringify(cfg));
+    updateAiSettingsIndicator();
+  }
+
+  function updateAiSettingsIndicator() {
+    const dot = $("#aiSettingsDot");
+    if (!dot) return;
+    const cfg = loadAiSettings();
+    dot.classList.toggle("configured", Boolean(cfg.apiKey && cfg.apiKey.trim()));
+  }
+
+  function loadAiGrades() {
+    try {
+      return JSON.parse(localStorage.getItem(AI_GRADES_KEY) || "{}");
+    } catch {
+      return {};
+    }
+  }
+
+  function saveAiGrade(subjId, probId, record) {
+    const all = loadAiGrades();
+    if (!all[subjId]) all[subjId] = {};
+    all[subjId][probId] = record;
+    try {
+      localStorage.setItem(AI_GRADES_KEY, JSON.stringify(all));
+    } catch {}
+  }
+
+  function loadLocalGradingOverlay() {
+    try {
+      return JSON.parse(localStorage.getItem(GRADING_MD_KEY) || "{}");
+    } catch {
+      return {};
+    }
+  }
+
+  function saveLocalGradingOverlay(subjId, md) {
+    const all = loadLocalGradingOverlay();
+    all[subjId] = md;
+    try {
+      localStorage.setItem(GRADING_MD_KEY, JSON.stringify(all));
+    } catch {}
+  }
+
+  function openAiSettingsModal() {
+    const cfg = loadAiSettings();
+    if ($("#aiBaseUrl")) $("#aiBaseUrl").value = cfg.baseUrl || "";
+    if ($("#aiApiKey")) $("#aiApiKey").value = cfg.apiKey || "";
+    if ($("#aiModel")) $("#aiModel").value = cfg.model || "";
+    if ($("#ghToken")) $("#ghToken").value = cfg.ghToken || "";
+    if ($("#ghRepo")) $("#ghRepo").value = cfg.ghRepo || "";
+    $("#aiSettingsBackdrop")?.classList.add("open");
+    const dlg = $("#aiSettingsModal");
+    if (dlg) dlg.hidden = false;
+  }
+
+  function closeAiSettingsModal() {
+    $("#aiSettingsBackdrop")?.classList.remove("open");
+    const dlg = $("#aiSettingsModal");
+    if (dlg) dlg.hidden = true;
+  }
+
+  function compressImageFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("读取图片失败"));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("解析图片失败"));
+        img.onload = () => {
+          const MAX = 1600;
+          let { width, height } = img;
+          if (Math.max(width, height) > MAX) {
+            const scale = MAX / Math.max(width, height);
+            width = Math.round(width * scale);
+            height = Math.round(height * scale);
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL("image/jpeg", 0.84));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function buildChatEndpoint(baseUrl) {
+    const clean = String(baseUrl || "https://api.deepseek.com").trim().replace(/\/+$/, "");
+    if (clean.endsWith("/chat/completions")) return clean;
+    if (clean.endsWith("/v1")) return `${clean}/chat/completions`;
+    return `${clean}/v1/chat/completions`;
+  }
+
+  function stripGradingNoteBlock(text) {
+    return String(text || "")
+      .replace(/<!--\s*GRADING_NOTE_START\s*-->[\s\S]*?(?:<!--\s*GRADING_NOTE_END\s*-->|$)/g, "")
+      .trim();
+  }
+
+  function extractGradingNoteBlock(text) {
+    const m = String(text || "").match(/<!--\s*GRADING_NOTE_START\s*-->([\s\S]*?)<!--\s*GRADING_NOTE_END\s*-->/);
+    if (m) return m[1].trim();
+    return stripGradingNoteBlock(text);
+  }
+
+  function buildGradingEntryMd(prob, compactBody) {
+    const quotedStmt = String(prob.statement || "").trim().split("\n").map(l => `> ${l}`).join("\n");
+    return `### ${prob.id} · ${prob.title}\n> **题面**：\n${quotedStmt}\n\n${compactBody.trim()}`;
+  }
+
+  function mergeGradingMarkdown(existingMd, subjName, todayIso, probId, entryMd) {
+    let md = String(existingMd || "").replace(/\r\n/g, "\n").trim();
+    if (!md) {
+      md = `# ${subjName} · 判卷要点与考场提分速查（含题面 / 错因 / 推荐算法 / 拓展秒杀）`;
+    }
+    const escId = probId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const secRe = new RegExp(`(^|\\n)###\\s+${escId}\\s*·[\\s\\S]*?(?=\\n###\\s+|\\n##\\s+|$)`);
+    if (secRe.test(md)) {
+      return md.replace(secRe, (_, prefix) => `${prefix}${entryMd}\n`).trim() + "\n";
+    }
+    const dateHeader = `## ${todayIso} · AI 批改要点`;
+    if (md.includes(dateHeader)) {
+      return md.replace(dateHeader, `${dateHeader}\n\n${entryMd}`) + "\n";
+    }
+    return `${md}\n\n---\n\n${dateHeader}\n\n${entryMd}\n`;
+  }
+
+  function utf8ToBase64(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
+  function base64ToUtf8(b64) {
+    const bin = atob(String(b64 || "").replace(/\s+/g, ""));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+
+  async function commitGradingToNotesAndGitHub(subjId, prob, compactBody) {
+    const S = STATE?.subjects?.[subjId];
+    const subjName = S?.name || subjId;
+    const todayIso = getTodayIso();
+    const entryMd = buildGradingEntryMd(prob, compactBody);
+
+    const baseMd = await getSubjectGrading(subjId);
+    const mergedMd = mergeGradingMarkdown(baseMd, subjName, todayIso, prob.id, entryMd);
+    GRADING_CACHE[subjId] = mergedMd;
+    saveLocalGradingOverlay(subjId, mergedMd);
+    TAB_DIRTY.grading = true;
+    if (activeTab === "grading") {
+      renderGradingNotes();
+    }
+
+    const cfg = loadAiSettings();
+    if (!cfg.ghToken || !cfg.ghToken.trim()) {
+      showToast(`${prob.id} 已写入本地 Grading Notes（未配置 GitHub Token）`);
+      return { synced: false, reason: "no_token" };
+    }
+
+    const repo = (cfg.ghRepo || "Richard1037/academic-atelier").trim();
+    const apiPath = `https://api.github.com/repos/${repo}/contents/data/grading_${subjId}.json`;
+    const headers = {
+      Authorization: `Bearer ${cfg.ghToken.trim()}`,
+      Accept: "application/vnd.github+json",
+      "Content-Type": "application/json",
+    };
+
+    try {
+      let sha = null;
+      let remoteMd = "";
+      const getRes = await fetch(apiPath, { headers, cache: "no-store" });
+      if (getRes.ok) {
+        const meta = await getRes.json();
+        sha = meta.sha;
+        const parsedJson = JSON.parse(base64ToUtf8(meta.content));
+        remoteMd = parsedJson.content || "";
+      } else if (getRes.status !== 404) {
+        throw new Error(`GitHub GET ${getRes.status}`);
+      }
+
+      const finalMd = mergeGradingMarkdown(remoteMd || baseMd, subjName, todayIso, prob.id, entryMd);
+      GRADING_CACHE[subjId] = finalMd;
+      saveLocalGradingOverlay(subjId, finalMd);
+
+      const payloadJson = JSON.stringify({ subject: subjId, content: finalMd }, null, 2);
+      const putBody = {
+        message: `chore(grading): update ${subjId} ${prob.id} via AI grader`,
+        content: utf8ToBase64(payloadJson),
+      };
+      if (sha) putBody.sha = sha;
+
+      const putRes = await fetch(apiPath, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify(putBody),
+      });
+      if (!putRes.ok) {
+        const errTxt = await putRes.text();
+        throw new Error(`GitHub PUT ${putRes.status}: ${errTxt.slice(0, 120)}`);
+      }
+      showToast(`✓ ${prob.id} 已自动写入 Grading Notes 并同步至 GitHub`);
+      return { synced: true };
+    } catch (err) {
+      console.warn("GitHub sync failed:", err);
+      showToast(`已写入本地 Grading Notes，GitHub 同步失败：${err.message}`);
+      return { synced: false, reason: err.message };
+    }
+  }
+
+  async function runAiGrading(subjId, prob, images, userNote, ui, signal) {
+    const cfg = loadAiSettings();
+    if (!cfg.apiKey || !cfg.apiKey.trim()) {
+      openAiSettingsModal();
+      throw new Error("请先配置 API Key");
+    }
+
+    const endpoint = buildChatEndpoint(cfg.baseUrl);
+    const model = (cfg.model || "deepseek-flash").trim();
+    const useThinking = /deepseek/i.test(endpoint) || /deepseek/i.test(model);
+
+    const sysPrompt = [
+      "你是严谨的大学数学（高等数学Ⅰ / 高等代数Ⅰ）期末阅卷老师与提分教练。",
+      "请结合题目完整题面与学生手写解答图片，严格按以下四部分结构化输出（中文回答，所有数学公式使用 LaTeX `$...$` 或 `$$...$$`）：",
+      "### 1. 结论与扣分点",
+      "### 2. 错误更正",
+      "### 3. 更简 / 秒解方法",
+      "### 4. 考场快速验算技巧",
+      "",
+      "最后，请在回答最末尾附带一段精简的 `grading_notes.md` 归档片段，严格用 `<!-- GRADING_NOTE_START -->` 和 `<!-- GRADING_NOTE_END -->` 包裹：",
+      "规则：已做对部分全部省略，仅用无序列表精炼记录 `- **错误说明**`（若有）、`- **推荐算法 / 高阶秒杀**`、`- **考场验算**`。",
+    ].join("\n");
+
+    const userContent = [
+      {
+        type: "text",
+        text: `学科：${enName(subjId)}\n题号与标题：${prob.id} · ${prob.title}\n完整题面：\n${prob.statement}${userNote ? `\n\n学生补充说明：${userNote}` : ""}`,
+      },
+      ...images.map(url => ({ type: "image_url", image_url: { url } })),
+    ];
+
+    const makeBody = (withThinking) => {
+      const body = {
+        model,
+        messages: [
+          { role: "system", content: sysPrompt },
+          { role: "user", content: userContent },
+        ],
+        stream: true,
+      };
+      if (withThinking) body.thinking = { type: "enabled" };
+      return body;
+    };
+
+    let res = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${cfg.apiKey.trim()}`,
+      },
+      body: JSON.stringify(makeBody(useThinking)),
+      signal,
+    });
+
+    if (res.status === 400 && useThinking) {
+      const errText = await res.clone().text().catch(() => "");
+      if (/thinking/i.test(errText)) {
+        res = await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${cfg.apiKey.trim()}`,
+          },
+          body: JSON.stringify(makeBody(false)),
+          signal,
+        });
+      }
+    }
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      throw new Error(`API ${res.status}: ${errText.slice(0, 160)}`);
+    }
+
+    ui.resultBox.hidden = false;
+    let thinking = "";
+    let rawAnswer = "";
+    let lastPaint = 0;
+
+    const paint = (force = false) => {
+      const now = performance.now();
+      if (!force && now - lastPaint < 350) return;
+      lastPaint = now;
+      if (thinking) {
+        ui.thinkingBox.hidden = false;
+        ui.thinkingBody.textContent = thinking;
+      }
+      const visible = stripGradingNoteBlock(rawAnswer);
+      ui.answerEl.innerHTML = renderMd(visible || (thinking ? "_正在深度思考中…_" : "_等待模型输出…_"));
+      if (force) typesetMath(ui.answerEl);
+    };
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder("utf-8");
+    let buf = "";
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const lines = buf.split("\n");
+      buf = lines.pop() || "";
+      for (const ln of lines) {
+        const trimmed = ln.trim();
+        if (!trimmed.startsWith("data:")) continue;
+        const dataStr = trimmed.slice(5).trim();
+        if (dataStr === "[DONE]") continue;
+        try {
+          const json = JSON.parse(dataStr);
+          const delta = json.choices?.[0]?.delta;
+          if (!delta) continue;
+          if (delta.reasoning_content) thinking += delta.reasoning_content;
+          if (delta.content) rawAnswer += delta.content;
+          paint(false);
+        } catch {}
+      }
+    }
+
+    paint(true);
+    const visibleAnswer = stripGradingNoteBlock(rawAnswer);
+    const compactBody = extractGradingNoteBlock(rawAnswer);
+    const syncRes = await commitGradingToNotesAndGitHub(subjId, prob, compactBody);
+    saveAiGrade(subjId, prob.id, {
+      answer: visibleAnswer,
+      thinking,
+      noteBlock: compactBody,
+      title: prob.title,
+      updatedAt: new Date().toISOString(),
+      synced: Boolean(syncRes?.synced),
+    });
+    return syncRes;
   }
 
   function extractDayProblemIds(subjId, day) {
@@ -519,8 +895,10 @@
 
   function renderProblemCards(container, S, list) {
     const pNotes = S.progress.problem_notes || {};
+    const grades = loadAiGrades()[S.id] || {};
     container.innerHTML = list.length ? list.map(p => {
       const note = pNotes[p.id] || "";
+      const cached = grades[p.id];
       return `
         <article class="prob-card" data-id="${p.id}">
           <div class="prob-head">
@@ -532,11 +910,186 @@
           </div>
           <div class="prob-statement math-content">${renderMd(p.statement)}</div>
           ${note ? `<div class="prob-note-readonly">${escapeHtml(note)}</div>` : ""}
+          <div class="prob-ai-bar">
+            <div class="prob-ai-bar-left">
+              <button type="button" class="btn btn-ghost btn-xs btn-ai-toggle" data-id="${p.id}">✨ AI 批改</button>
+              ${cached ? `<span class="badge ok ai-cached-badge">✓ 已批改</span>` : ""}
+            </div>
+          </div>
+          <div class="prob-ai-panel" data-panel-id="${p.id}" hidden></div>
         </article>
       `;
     }).join("") : `<div style="color:var(--text-muted);padding:16px 0">没有符合当前筛选条件的题目。</div>`;
 
+    const probMap = new Map(list.map(p => [p.id, p]));
+    container.querySelectorAll(".btn-ai-toggle").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const card = btn.closest(".prob-card");
+        const panel = card?.querySelector(".prob-ai-panel");
+        const prob = probMap.get(btn.dataset.id);
+        if (!panel || !prob) return;
+        const willOpen = panel.hidden;
+        panel.hidden = !willOpen;
+        btn.textContent = willOpen ? "收起 AI 批改" : "✨ AI 批改";
+        if (willOpen && !panel.dataset.mounted) {
+          mountAiPanel(panel, S.id, prob, card);
+        }
+      });
+    });
+
     typesetMath(container);
+  }
+
+  function mountAiPanel(panel, subjId, prob, card) {
+    panel.dataset.mounted = "1";
+    const images = [];
+    let abortCtrl = null;
+    const cached = loadAiGrades()[subjId]?.[prob.id] || null;
+
+    panel.innerHTML = `
+      <div class="ai-dropzone" tabindex="0">
+        点击此处后直接 <strong>Ctrl+V</strong> 粘贴手写解答截图（支持多张），或拖拽 / <span style="color:var(--accent);text-decoration:underline">选择图片</span>
+        <input type="file" accept="image/*" multiple hidden />
+      </div>
+      <div class="ai-thumbs" hidden></div>
+      <div class="ai-controls">
+        <input type="text" class="ai-note-input" placeholder="可选：补充说明卡点或思路…" />
+        <button type="button" class="btn btn-primary btn-sm btn-ai-run">开始批改</button>
+        <button type="button" class="btn btn-ghost btn-sm btn-ai-stop" hidden>停止</button>
+        <button type="button" class="btn btn-ghost btn-xs btn-ai-clear" hidden>清空图片</button>
+      </div>
+      <div class="ai-result-box" ${cached ? "" : "hidden"}>
+        <details class="ai-thinking" ${cached?.thinking ? "" : "hidden"}>
+          <summary>思考过程（点击展开）</summary>
+          <div class="ai-thinking-body">${cached?.thinking ? escapeHtml(cached.thinking) : ""}</div>
+        </details>
+        <div class="ai-answer math-content">${cached?.answer ? renderMd(cached.answer) : ""}</div>
+      </div>
+    `;
+
+    const dropzone = panel.querySelector(".ai-dropzone");
+    const fileInput = dropzone.querySelector("input[type=file]");
+    const thumbsEl = panel.querySelector(".ai-thumbs");
+    const noteInput = panel.querySelector(".ai-note-input");
+    const runBtn = panel.querySelector(".btn-ai-run");
+    const stopBtn = panel.querySelector(".btn-ai-stop");
+    const clearBtn = panel.querySelector(".btn-ai-clear");
+    const resultBox = panel.querySelector(".ai-result-box");
+    const thinkingBox = panel.querySelector("details.ai-thinking");
+    const thinkingBody = panel.querySelector(".ai-thinking-body");
+    const answerEl = panel.querySelector(".ai-answer");
+
+    if (cached?.answer) typesetMath(answerEl);
+
+    const renderThumbs = () => {
+      thumbsEl.hidden = images.length === 0;
+      clearBtn.hidden = images.length === 0;
+      thumbsEl.innerHTML = images.map((src, i) => `
+        <div class="ai-thumb">
+          <img src="${src}" alt="Handwritten ${i + 1}" />
+          <button type="button" class="ai-thumb-del" data-idx="${i}" title="移除">×</button>
+        </div>
+      `).join("");
+      thumbsEl.querySelectorAll(".ai-thumb-del").forEach(del => {
+        del.addEventListener("click", () => {
+          images.splice(Number(del.dataset.idx), 1);
+          renderThumbs();
+        });
+      });
+    };
+
+    const addFiles = async (fileList) => {
+      for (const f of Array.from(fileList || [])) {
+        if (!f || !f.type.startsWith("image/")) continue;
+        try {
+          const url = await compressImageFile(f);
+          images.push(url);
+        } catch (err) {
+          showToast(err.message || "图片处理失败");
+        }
+      }
+      renderThumbs();
+    };
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", () => {
+      addFiles(fileInput.files);
+      fileInput.value = "";
+    });
+    dropzone.addEventListener("paste", (e) => {
+      const items = e.clipboardData?.items || [];
+      const files = [];
+      for (const it of items) {
+        if (it.type && it.type.startsWith("image/")) {
+          const f = it.getAsFile();
+          if (f) files.push(f);
+        }
+      }
+      if (files.length) {
+        e.preventDefault();
+        addFiles(files);
+      }
+    });
+    dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("dragover"); });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      addFiles(e.dataTransfer?.files);
+    });
+
+    clearBtn.addEventListener("click", () => {
+      images.length = 0;
+      renderThumbs();
+    });
+
+    stopBtn.addEventListener("click", () => {
+      if (abortCtrl) abortCtrl.abort();
+    });
+
+    runBtn.addEventListener("click", async () => {
+      if (images.length === 0) {
+        showToast("请先粘贴或选择至少 1 张手写解答图片");
+        dropzone.focus();
+        return;
+      }
+      abortCtrl = new AbortController();
+      runBtn.disabled = true;
+      runBtn.textContent = "批改中…";
+      stopBtn.hidden = false;
+      thinkingBox.hidden = true;
+      thinkingBody.textContent = "";
+      answerEl.innerHTML = "_正在连接模型…_";
+      resultBox.hidden = false;
+      try {
+        await runAiGrading(
+          subjId,
+          prob,
+          images,
+          noteInput.value.trim(),
+          { resultBox, thinkingBox, thinkingBody, answerEl },
+          abortCtrl.signal
+        );
+        const leftBar = card.querySelector(".prob-ai-bar-left");
+        if (leftBar && !leftBar.querySelector(".ai-cached-badge")) {
+          const badge = document.createElement("span");
+          badge.className = "badge ok ai-cached-badge";
+          badge.textContent = "✓ 已批改";
+          leftBar.appendChild(badge);
+        }
+      } catch (err) {
+        if (err.name === "AbortError") {
+          showToast("已停止批改");
+        } else {
+          answerEl.innerHTML = `<div style="color:var(--danger)">批改失败：${escapeHtml(err.message || "未知错误")}</div>`;
+        }
+      } finally {
+        runBtn.disabled = false;
+        runBtn.textContent = "开始批改";
+        stopBtn.hidden = true;
+        abortCtrl = null;
+      }
+    });
   }
 
   function buildHashFromState(snap) {
@@ -1554,9 +2107,26 @@
       }
     });
 
+    $("#btnAiSettings")?.addEventListener("click", openAiSettingsModal);
+    $("#btnCloseAiSettings")?.addEventListener("click", closeAiSettingsModal);
+    $("#aiSettingsBackdrop")?.addEventListener("click", closeAiSettingsModal);
+    $("#btnSaveAiSettings")?.addEventListener("click", () => {
+      const cfg = {
+        baseUrl: ($("#aiBaseUrl")?.value || "").trim() || DEFAULT_AI_SETTINGS.baseUrl,
+        apiKey: ($("#aiApiKey")?.value || "").trim(),
+        model: ($("#aiModel")?.value || "").trim() || DEFAULT_AI_SETTINGS.model,
+        ghToken: ($("#ghToken")?.value || "").trim(),
+        ghRepo: ($("#ghRepo")?.value || "").trim() || DEFAULT_AI_SETTINGS.ghRepo,
+      };
+      saveAiSettings(cfg);
+      closeAiSettingsModal();
+      showToast("AI 与同步设置已保存（仅存本地浏览器）");
+    });
+
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
       closeBrandMenu();
+      closeAiSettingsModal();
       if ($("#notesDrawer")?.classList.contains("open")) {
         closeNotes();
       }
@@ -1565,6 +2135,7 @@
 
   initSidebar();
   initTheme();
+  updateAiSettingsIndicator();
   bindEvents();
   loadState();
   setInterval(renderCountdown, 30000);

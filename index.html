@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
-  <link rel="stylesheet" href="./styles.css?v=20261214c" />
+  <link rel="stylesheet" href="./styles.css?v=20261216a" />
 </head>
 <body>
   <div class="layout" id="appLayout">
@@ -104,6 +104,14 @@
       <div class="sb-spacer"></div>
 
       <div class="sb-footer">
+        <button type="button" class="sb-theme-btn" id="btnAiSettings" data-tip="AI & Sync Settings" title="Configure OpenAI-compatible API & GitHub Sync">
+          <span class="sb-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+          </span>
+          <span class="sb-label">AI &amp; Sync</span>
+          <span class="ai-status-dot" id="aiSettingsDot" aria-hidden="true"></span>
+        </button>
+
         <button type="button" class="sb-theme-btn" id="btnTheme" data-tip="Switch Theme" title="Switch Light / Dark Mode">
           <span class="sb-ico" id="themeIco" aria-hidden="true">
             <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
@@ -329,9 +337,45 @@
     <div class="drawer-body math-content" id="notesContent">Loading…</div>
   </aside>
 
+  <!-- AI & GitHub Sync Settings Modal -->
+  <div class="modal-backdrop" id="aiSettingsBackdrop"></div>
+  <div class="modal-dialog" id="aiSettingsModal" role="dialog" aria-modal="true" aria-labelledby="aiSettingsTitle" hidden>
+    <div class="modal-head">
+      <h2 id="aiSettingsTitle">AI 批改与 GitHub 同步设置</h2>
+      <button type="button" class="icon-btn" id="btnCloseAiSettings">Close ✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field-group">
+        <label class="field-label" for="aiBaseUrl">OpenAI 兼容 Base URL</label>
+        <input type="url" class="field-input" id="aiBaseUrl" placeholder="https://api.deepseek.com" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="aiApiKey">API Key</label>
+        <input type="password" class="field-input" id="aiApiKey" placeholder="sk-..." autocomplete="off" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="aiModel">多模态模型（Vision Model）</label>
+        <input type="text" class="field-input" id="aiModel" placeholder="deepseek-flash" />
+      </div>
+      <hr class="modal-sep" />
+      <div class="field-group">
+        <label class="field-label" for="ghToken">GitHub Token（可选，用于自动同步 Grading Notes）</label>
+        <input type="password" class="field-input" id="ghToken" placeholder="github_pat_...（需具备 Contents 读写权限）" autocomplete="off" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="ghRepo">GitHub 仓库（owner/repo）</label>
+        <input type="text" class="field-input" id="ghRepo" placeholder="Richard1037/academic-atelier" />
+      </div>
+      <p class="field-hint">所有密钥仅保存在当前浏览器的 localStorage 中，绝不会上传或写入代码仓库。</p>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-primary" id="btnSaveAiSettings">Save Settings</button>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="./app.js?v=20261214b"></script>
+  <script src="./app.js?v=20261216a"></script>
 </body>
 </html>
