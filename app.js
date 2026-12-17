@@ -925,7 +925,41 @@
       updatedAt: new Date().toISOString(),
       synced: Boolean(syncRes?.synced),
     });
+    await maybeAutoCompleteDays(subjId, prob.id);
     return syncRes;
+  }
+
+  async function maybeAutoCompleteDays(subjId, gradedProbId) {
+    const S = STATE?.subjects?.[subjId];
+    if (!S) return [];
+    const gradedMap = loadAiGrades()[subjId] || {};
+    const scheduleChecks = {};
+    const completedDates = [];
+
+    S.schedule.forEach(day => {
+      if (day.checked) return;
+      const pIds = extractDayProblemIds(subjId, day);
+      if (pIds.length > 0 && pIds.includes(gradedProbId) && pIds.every(id => Boolean(gradedMap[id]))) {
+        scheduleChecks[day.date] = true;
+        completedDates.push(day.date);
+      }
+    });
+
+    if (completedDates.length > 0) {
+      await saveProgress(subjId, { schedule_checks: scheduleChecks });
+      markAllTabsDirty();
+      updateNavPills();
+      if (activeTab === "session" && sessionState?.subjId === subjId && completedDates.includes(sessionState.date)) {
+        const hdrBtn = $("#sessionHeader .session-bar > button");
+        if (hdrBtn) {
+          hdrBtn.className = "btn btn-ok btn-sm";
+          hdrBtn.textContent = "✓ Completed (Undo)";
+          hdrBtn.setAttribute("onclick", `toggleSessionCheck('${subjId}', '${sessionState.date}', false)`);
+        }
+      }
+      showToast(`🎉 ${S.short_name} ${completedDates.join("、")} 全部题目已批改，已自动标记完成！`);
+    }
+    return completedDates;
   }
 
   function extractDayProblemIds(subjId, day) {
