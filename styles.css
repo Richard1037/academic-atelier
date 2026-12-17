@@ -647,7 +647,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  transition: all 0.15s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 .icon-btn:hover {
   border-color: var(--accent);
@@ -673,13 +673,11 @@ body {
   gap: 10px;
   cursor: pointer;
   box-shadow: var(--shadow-sm);
-  transition: border-color 0.18s ease, transform 0.18s var(--ease-out), box-shadow 0.18s ease;
+  transition: border-color 0.14s ease;
 }
 
 .exam-chip:hover {
   border-color: var(--border-hover);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-hover);
 }
 
 .exam-chip.primary {
@@ -741,12 +739,6 @@ body {
 .tab-panel { display: none; }
 .tab-panel.active {
   display: block;
-  animation: panelIn 0.24s var(--ease-out);
-}
-
-@keyframes panelIn {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
 }
 
 /* ========== Home: Open Floating Dual Hero Cards ========== */
@@ -766,12 +758,11 @@ body {
   flex-direction: column;
   gap: 16px;
   box-shadow: var(--shadow-card);
-  transition: transform 0.2s var(--ease-out), box-shadow 0.2s ease, border-color 0.2s ease;
+  transition: border-color 0.14s ease;
 }
 
 .dual-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-hover);
+  border-color: var(--border-hover);
 }
 
 .dual-card-head {
@@ -897,14 +888,12 @@ body {
   flex-direction: column;
   gap: 9px;
   box-shadow: var(--shadow-card);
-  transition: transform 0.18s var(--ease-out), border-color 0.18s ease, box-shadow 0.18s ease;
+  transition: border-color 0.14s ease;
 }
 
 .kpi-card.clickable { cursor: pointer; }
 .kpi-card.clickable:hover {
-  transform: translateY(-2px);
   border-color: var(--border-hover);
-  box-shadow: var(--shadow-hover);
 }
 
 .kpi-label {
@@ -989,7 +978,7 @@ body {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  transition: all 0.15s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 .btn-primary { background: var(--accent); color: #FFFFFF; }
 .btn-primary:hover { background: var(--accent-hover); }
@@ -1051,12 +1040,12 @@ body {
   padding: 10px 12px;
   cursor: pointer;
   background: var(--surface);
-  transition: all 0.16s ease;
+  transition: border-color 0.14s ease;
 }
 .tday.p1 { border-top-color: var(--p1); }
 .tday.p2 { border-top-color: var(--p2); }
 .tday.p3 { border-top-color: var(--p3); }
-.tday:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: var(--shadow-sm); }
+.tday:hover { border-color: var(--accent); }
 .tday.selected { box-shadow: 0 0 0 2px var(--accent); }
 .tday.done { background: var(--ok-soft); }
 .tday-top { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -1089,7 +1078,7 @@ body {
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 .chip:hover { color: var(--text); border-color: var(--border-hover); }
 .chip.active {
@@ -1158,8 +1147,6 @@ body {
   padding: 18px 20px;
   background: var(--surface);
   transition: border-color 0.15s ease;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 220px;
   contain: layout style;
 }
 .dual-card, .kpi-card, .tday {
@@ -1398,7 +1385,7 @@ body {
   font-family: var(--font-sans);
   font-size: 12px;
   cursor: pointer;
-  transition: all 0.14s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 .st-btn.active[data-st="todo"] { background: var(--surface-2); border-color: var(--text-muted); color: var(--text); font-weight: 600; }
 .st-btn.active[data-st="mastered"] { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); font-weight: 700; }
@@ -1507,7 +1494,7 @@ body {
   padding: 5px 10px;
   border-radius: 7px;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.14s ease, color 0.14s ease;
 }
 .subj-btn:hover { color: var(--text); }
 .subj-btn.active {
@@ -1552,7 +1539,7 @@ body {
   opacity: 0;
   transform: translateY(10px);
   pointer-events: none;
-  transition: all 0.2s var(--ease-out);
+  transition: opacity 0.18s var(--ease-out), transform 0.18s var(--ease-out);
   z-index: 120;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
 }

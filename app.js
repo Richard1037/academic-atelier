@@ -150,14 +150,18 @@
       { left: "$", right: "$", display: false },
       { left: "\\(", right: "\\)", display: false },
     ],
+    output: "html",
     throwOnError: false,
   };
 
   function typesetMath(el) {
     if (!el || typeof window.renderMathInElement !== "function") return;
-    const runId = (el._mathRunId = (el._mathRunId || 0) + 1);
+    if (el._mathObserver) {
+      el._mathObserver.disconnect();
+      el._mathObserver = null;
+    }
     const items = Array.from(el.children);
-    if (items.length <= 4) {
+    if (items.length <= 4 || typeof IntersectionObserver !== "function") {
       try {
         window.renderMathInElement(el, KATEX_OPTS);
       } catch (e) {
@@ -165,22 +169,24 @@
       }
       return;
     }
-    let idx = 0;
-    const step = () => {
-      if (el._mathRunId !== runId || !el.isConnected) return;
-      const end = Math.min(idx + 4, items.length);
-      for (; idx < end; idx++) {
+    const obs = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const target = entry.target;
+        obs.unobserve(target);
+        if (target.dataset.mathDone) continue;
+        target.dataset.mathDone = "1";
         try {
-          window.renderMathInElement(items[idx], KATEX_OPTS);
+          window.renderMathInElement(target, KATEX_OPTS);
         } catch (e) {
           console.warn("KaTeX error:", e);
         }
       }
-      if (idx < items.length) {
-        requestAnimationFrame(step);
-      }
-    };
-    requestAnimationFrame(step);
+    }, { rootMargin: "250px 0px" });
+    el._mathObserver = obs;
+    items.forEach(item => {
+      if (!item.dataset.mathDone) obs.observe(item);
+    });
   }
 
   async function apiGet(url) {
@@ -2186,13 +2192,20 @@
   }
 
   async function loadState(toastMsg) {
-    try {
-      const res = await fetch("/api/state", { cache: "no-store" });
-      if (!res.ok) throw new Error("API unavailable");
-      STATE = await res.json();
-      IS_STATIC = false;
-    } catch {
+    const forceStatic = location.hostname.endsWith("github.io") || location.protocol === "file:";
+    if (!forceStatic) {
+      try {
+        const res = await fetch("/api/state", { cache: "no-store" });
+        if (!res.ok) throw new Error("API unavailable");
+        STATE = await res.json();
+        IS_STATIC = false;
+      } catch {
+        IS_STATIC = true;
+      }
+    } else {
       IS_STATIC = true;
+    }
+    if (IS_STATIC) {
       STATE = await apiGet("./data/state.json");
       const now = new Date();
       STATE.today = `${String(now.getMonth() + 1).padStart(2, "0")}/${String(now.getDate()).padStart(2, "0")}`;
