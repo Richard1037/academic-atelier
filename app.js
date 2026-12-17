@@ -973,24 +973,23 @@
     if (!S || !day?.task) return [];
     const validIds = new Set((S.problems || []).map(p => p.id));
     const found = [];
-    const rangeRe = /T(\d+)\s*[–\-~]\s*T?(\d+)/gi;
+    const rangeRe = /\b([TS])(\d+)\s*[–\-~]\s*(?:[TS])?(\d+)/gi;
     let m;
     while ((m = rangeRe.exec(day.task)) !== null) {
-      const a = Number(m[1]);
-      const b = Number(m[2]);
+      const prefix = m[1].toUpperCase();
+      const a = Number(m[2]);
+      const b = Number(m[3]);
       if (a <= b && b - a <= 30) {
         for (let i = a; i <= b; i++) {
-          const id = `T${i}`;
+          const id = `${prefix}${i}`;
           if (validIds.has(id) && !found.includes(id)) found.push(id);
         }
       }
     }
-    if (found.length === 0) {
-      const singleRe = /\bT(\d+)\b/g;
-      while ((m = singleRe.exec(day.task)) !== null) {
-        const id = `T${m[1]}`;
-        if (validIds.has(id) && !found.includes(id)) found.push(id);
-      }
+    const singleRe = /\b([TS])(\d+)\b/gi;
+    while ((m = singleRe.exec(day.task)) !== null) {
+      const id = `${m[1].toUpperCase()}${m[2]}`;
+      if (validIds.has(id) && !found.includes(id)) found.push(id);
     }
     return found;
   }

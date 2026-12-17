@@ -323,52 +323,56 @@ def parse_schedule(subj_id, subj_progress):
 
 
 def parse_problems(subj_id):
-    """解析指定科目的 practice_stage1.md（网站端不展示答案解析）"""
+    """解析指定科目的 practice_stage1.md 与 practice_stage2.md（网站端不展示答案解析）"""
     final_dir = SUBJECTS_META[subj_id]["final_dir"]
-    q_path = os.path.join(final_dir, "practice_stage1.md")
     problems = []
-    if not os.path.exists(q_path):
-        return problems
 
-    with open(q_path, "r", encoding="utf-8") as f:
-        q_text = f.read()
+    def load_file(filename, source_label):
+        q_path = os.path.join(final_dir, filename)
+        if not os.path.exists(q_path):
+            return
+        with open(q_path, "r", encoding="utf-8") as f:
+            q_text = f.read()
 
-    current_module = "M1"
-    cur = None
+        current_module = "M1"
+        cur = None
 
-    def flush():
-        if cur:
-            cur["statement"] = re.sub(r"\n---\s*$", "", "\n".join(cur["lines"]).strip()).strip()
-            del cur["lines"]
-            cur["solution"] = ""
-            problems.append(cur)
+        def flush():
+            if cur:
+                cur["statement"] = re.sub(r"\n---\s*$", "", "\n".join(cur["lines"]).strip()).strip()
+                del cur["lines"]
+                cur["solution"] = ""
+                problems.append(cur)
 
-    for ln in q_text.splitlines():
-        pm = re.match(r"^##\s+Part\s+[A-Z].*?[\(（](M\d)", ln)
-        if pm:
-            flush()
-            cur = None
-            current_module = pm.group(1)
-            continue
-        tm = re.match(r"^###\s+(T\d+)\s*·\s*(.+)$", ln)
-        if tm:
-            flush()
-            tid = tm.group(1).strip()
-            title = tm.group(2).strip()
-            pts_m = re.search(r"(\d+)\s*分", title)
-            pts = int(pts_m.group(1)) if pts_m else 10
-            cur = {
-                "id": tid,
-                "source": "Stage 1 诊断巩固",
-                "module": current_module,
-                "title": title,
-                "points": pts,
-                "lines": [],
-            }
-            continue
-        if cur is not None:
-            cur["lines"].append(ln)
-    flush()
+        for ln in q_text.splitlines():
+            pm = re.match(r"^##\s+Part\s+[A-Z].*?[\(（](M\d)", ln)
+            if pm:
+                flush()
+                cur = None
+                current_module = pm.group(1)
+                continue
+            tm = re.match(r"^###\s+([TS]\d+)\s*·\s*(.+)$", ln)
+            if tm:
+                flush()
+                tid = tm.group(1).strip()
+                title = tm.group(2).strip()
+                pts_m = re.search(r"(\d+)\s*分", title)
+                pts = int(pts_m.group(1)) if pts_m else 10
+                cur = {
+                    "id": tid,
+                    "source": source_label,
+                    "module": current_module,
+                    "title": title,
+                    "points": pts,
+                    "lines": [],
+                }
+                continue
+            if cur is not None:
+                cur["lines"].append(ln)
+        flush()
+
+    load_file("practice_stage1.md", "Stage 1 诊断巩固")
+    load_file("practice_stage2.md", "Stage 2 拔高专题")
     return problems
 
 

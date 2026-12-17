@@ -1,6 +1,6 @@
 {
-  "server_time": "2026-12-16 00:37:01",
-  "today": "12/16",
+  "server_time": "2026-12-18 03:03:31",
+  "today": "12/18",
   "exams": [
     {
       "name": "高等数学Ⅰ",
@@ -211,13 +211,14 @@
           "weekday": "周五",
           "phase": 2,
           "budget": "3–4h",
-          "task": "**复盘 Stage 1 错题 + 学习 M6（`6.1` 多元函数与点集区域、`6.2` 二重极限与累次极限）**",
-          "materials": "`practice_stage1_sol.md`、`notes_core.md` M6、`6.1–6.2`",
+          "task": "**一口气学完第六章全部新课（`6.1` 多元函数与点集、`6.2` 二重极限与累次极限、`6.3` 多元函数与映射连续性）** + 做 Stage 1 Part F（T17–T18）",
+          "materials": "`6.1–6.3`、`notes_core.md` M6、`practice_stage1.md` T17–T18",
           "lectures": [],
           "refs": [
             "6.1-6.1",
             "6.2-6.2",
-            "6.1-6.2"
+            "6.3-6.3",
+            "6.1-6.3"
           ],
           "checked": false
         },
@@ -227,12 +228,11 @@
           "weekday": "周六",
           "phase": 2,
           "budget": "3–4h",
-          "task": "**M2+M3 积分与几何应用真题演练**：限时完成 `fallfinal25` 第 1、3、4、5、6、7、8、11、13 题并核对步骤",
-          "materials": "`fallfinal25`、`3.1–3.5`",
+          "task": "**M2+M3 积分与几何应用拔高训练**：完成 **Stage 2 S1–S6**（复杂换元、区间再现、变限积分、含参递推、非坐标轴旋转体与极坐标公共面积）",
+          "materials": "`practice_stage2.md` S1–S6、`2.7–3.5`",
           "lectures": [],
           "refs": [
-            "3.1-3.5",
-            "fallfinal25"
+            "2.7-3.5"
           ],
           "checked": false
         },
@@ -242,11 +242,11 @@
           "weekday": "周日",
           "phase": 2,
           "budget": "3–4h",
-          "task": "**M4 微分中值定理与泰勒专项**：Rolle/Lagrange/Cauchy 辅助函数构造、麦克劳林求极限与不等式证明",
-          "materials": "`4.1–4.4`、`notes_core.md` M4",
+          "task": "**M4 中值定理与泰勒拔高训练**：完成 **Stage 2 S7–S10**（指数辅助函数、双中值、Lagrange 余项二阶导压轴证明、高阶泰勒极限与实根讨论）",
+          "materials": "`practice_stage2.md` S7–S10、`4.1–4.6`",
           "lectures": [],
           "refs": [
-            "4.1-4.4"
+            "4.1-4.6"
           ],
           "checked": false
         },
@@ -256,13 +256,11 @@
           "weekday": "周一",
           "phase": 2,
           "budget": "3–4h",
-          "task": "**M4 极值凹凸 + M5 空间解析几何专项**：完成 `fallfinal25` 第 2 题，强化平面直线、二次曲面与空间曲线切线弧长",
-          "materials": "`4.5–4.6`、`5.1–5.5`、`fallfinal25`",
+          "task": "**M5 空间几何 + M6 多元极限连续拔高训练**：完成 **Stage 2 S11–S15**（平面束、异面直线距离、交线切线法平面、$\\varepsilon-\\delta$ 证明、高次路径与累次/全面极限反例）",
+          "materials": "`practice_stage2.md` S11–S15、`5.1–6.3`",
           "lectures": [],
           "refs": [
-            "4.5-4.6",
-            "5.1-5.5",
-            "fallfinal25"
+            "5.1-6.3"
           ],
           "checked": false
         },
@@ -272,13 +270,12 @@
           "weekday": "周二",
           "phase": 2,
           "budget": "3–4h",
-          "task": "**学习 M6（`6.3` 多元函数与映射的连续性、有界闭区域性质）** + 做 Stage 1 Part F（T17–T18）+ M1 极限/求导轻量回炉",
-          "materials": "`6.1–6.3`、`practice_stage1.md` T17–T18、`1.3–1.6`",
+          "task": "**综合真题限时演练 + M1 回炉**：选做 `fallfinal25` 积分/空间几何/二重极限题 + 查漏补缺",
+          "materials": "`fallfinal25`、`1.3–2.6`",
           "lectures": [],
           "refs": [
-            "6.3-6.3",
-            "6.1-6.3",
-            "1.3-1.6"
+            "1.3-2.6",
+            "fallfinal25"
           ],
           "checked": false
         },
@@ -288,8 +285,8 @@
           "weekday": "周三",
           "phase": 2,
           "budget": "3–4h",
-          "task": "**阶段二错题清零 + 全书公式定理默写**：过一遍积分表、泰勒展开与几何公式，锁定冲刺模拟卷 `M1–M3` 重点",
-          "materials": "`notes_core.md` 全册",
+          "task": "**阶段一+阶段二错题清零 + 全书公式定理默写**：过一遍积分表、泰勒展开与几何公式，生成冲刺模拟卷 `M1–M3`",
+          "materials": "`notes_core.md` 全册、`grading_notes.md`",
           "lectures": [],
           "refs": [],
           "checked": false
@@ -518,6 +515,141 @@
           "title": "累次极限与全面极限对比及连续性讨论（14 分）",
           "points": 14,
           "statement": "1. 设二元函数\n   $$f(x, y) = \\begin{cases} \\dfrac{xy^2}{x^2 + y^4}, & (x, y) \\ne (0, 0), \\\\[6pt] 0, & (x, y) = (0, 0). \\end{cases}$$\n   (a) 求两个累次极限 $\\displaystyle \\lim_{y\\to 0}\\lim_{x\\to 0} f(x, y)$ 与 $\\displaystyle \\lim_{x\\to 0}\\lim_{y\\to 0} f(x, y)$；\n   (b) 讨论 $f(x, y)$ 在 $(0, 0)$ 处的全面极限（二重极限）是否存在，并判断 $f(x, y)$ 在 $\\mathbb{R}^2$ 上何处连续。\n2. 设映射 $F: \\mathbb{R}^2 \\to \\mathbb{R}^2$ 定义为 $F(x, y) = \\left(e^x \\cos y,\\ \\frac{x}{1 + y^2}\\right)$，说明 $F$ 在 $\\mathbb{R}^2$ 上是否连续，并简述依据。",
+          "solution": ""
+        },
+        {
+          "id": "S1",
+          "source": "Stage 2 拔高专题",
+          "module": "M2",
+          "title": "倒代换与分式无理根式积分（10 分）",
+          "points": 10,
+          "statement": "计算下列不定积分：\n1. $\\displaystyle \\int \\frac{dx}{x^2\\sqrt{1 + x^2}}$；\n2. $\\displaystyle \\int \\frac{dx}{\\sqrt[3]{(x - 1)^2 (x + 1)^4}}$。",
+          "solution": ""
+        },
+        {
+          "id": "S2",
+          "source": "Stage 2 拔高专题",
+          "module": "M2",
+          "title": "定积分区间再现与综合计算（12 分）",
+          "points": 12,
+          "statement": "1. 证明：若 $f$ 在 $[0, 1]$ 上连续，则 $\\displaystyle \\int_0^{\\pi/2} f(\\sin x)\\,dx = \\int_0^{\\pi/2} f(\\cos x)\\,dx$；\n2. 计算 $\\displaystyle \\int_0^{\\pi/2} \\frac{\\sin^3 x}{\\sin^3 x + \\cos^3 x}\\,dx$；\n3. 计算 $\\displaystyle \\int_0^{\\pi} \\frac{x \\sin x}{1 + \\cos^2 x}\\,dx$。",
+          "solution": ""
+        },
+        {
+          "id": "S3",
+          "source": "Stage 2 拔高专题",
+          "module": "M2",
+          "title": "变上限积分换元求导与高阶极限（10 分）",
+          "points": 10,
+          "statement": "设 $\\displaystyle F(x) = \\int_0^x (x - t)\\sin t\\,dt$。\n1. 求 $F'(x)$ 与 $F''(x)$；\n2. 求极限 $\\displaystyle \\lim_{x \\to 0} \\frac{F(x) - \\frac{1}{6}x^3}{x^5}$。",
+          "solution": ""
+        },
+        {
+          "id": "S4",
+          "source": "Stage 2 拔高专题",
+          "module": "M2",
+          "title": "含参定积分分部递推求闭式（12 分）",
+          "points": 12,
+          "statement": "设 $\\displaystyle J_n = \\int_0^1 (1 - x^2)^n\\,dx$（$n = 0, 1, 2, \\dots$）。\n1. 利用分部积分推导递推关系：$J_n = \\frac{2n}{2n + 1}J_{n - 1}$（$n \\ge 1$）；\n2. 求出 $J_n$ 的一般闭式表达式（用阶乘表示）。",
+          "solution": ""
+        },
+        {
+          "id": "S5",
+          "source": "Stage 2 拔高专题",
+          "module": "M3",
+          "title": "绕非坐标轴旋转体的体积（12 分）",
+          "points": 12,
+          "statement": "设平面区域 $D$ 由抛物线 $y = x^2$ 与直线 $y = x$ 围成。\n1. 求区域 $D$ 绕直线 $y = 1$ 旋转一周所得旋转体的体积 $V_1$；\n2. 求区域 $D$ 绕直线 $x = 2$ 旋转一周所得旋转体的体积 $V_2$。",
+          "solution": ""
+        },
+        {
+          "id": "S6",
+          "source": "Stage 2 拔高专题",
+          "module": "M3",
+          "title": "极坐标公共区域面积与星形线弧长（12 分）",
+          "points": 12,
+          "statement": "1. 求极坐标圆 $r = 2\\cos\\theta$ 与圆 $r = 1$ 公共部分的平面图形面积 $S$；\n2. 求星形线 $\\begin{cases} x = a\\cos^3 t, \\\\ y = a\\sin^3 t \\end{cases}$（$a > 0,\\ 0 \\le t \\le 2\\pi$）的全弧长 $L$。",
+          "solution": ""
+        },
+        {
+          "id": "S7",
+          "source": "Stage 2 拔高专题",
+          "module": "M4",
+          "title": "指数型辅助函数构造证明（10 分）",
+          "points": 10,
+          "statement": "设 $f(x)$ 在 $[0, 1]$ 上连续，在 $(0, 1)$ 内可导，且 $f(0) = 0,\\ f(1) = 1$。证明：存在 $\\xi \\in (0, 1)$，使得\n$$f'(\\xi) + f(\\xi) = e^{1 - \\xi}.$$",
+          "solution": ""
+        },
+        {
+          "id": "S8",
+          "source": "Stage 2 拔高专题",
+          "module": "M4",
+          "title": "双中值综合证明（12 分）",
+          "points": 12,
+          "statement": "设 $f(x)$ 在 $[a, b]$（$0 < a < b$）上连续，在 $(a, b)$ 内可导。证明：存在 $\\xi, \\eta \\in (a, b)$，使得\n$$f'(\\xi) = \\frac{a + b}{2\\eta} f'(\\eta).$$",
+          "solution": ""
+        },
+        {
+          "id": "S9",
+          "source": "Stage 2 拔高专题",
+          "module": "M4",
+          "title": "带 Lagrange 余项泰勒公式压轴证明（12 分）",
+          "points": 12,
+          "statement": "设 $f(x)$ 在 $[a, b]$ 上二阶可导，且 $f(a) = f(b) = 0$，$f\\!\\left(\\frac{a+b}{2}\\right) = 1$。证明：存在 $\\xi \\in (a, b)$，使得\n$$\\lvert f''(\\xi) \\rvert \\ge \\frac{8}{(b - a)^2}.$$",
+          "solution": ""
+        },
+        {
+          "id": "S10",
+          "source": "Stage 2 拔高专题",
+          "module": "M4",
+          "title": "高阶泰勒求极限与方程实根个数讨论（12 分）",
+          "points": 12,
+          "statement": "1. 求极限 $\\displaystyle \\lim_{x \\to 0} \\frac{\\tan x - \\sin x}{x^3}$ 与 $\\displaystyle \\lim_{x \\to 0} \\frac{\\cos x - e^{-x^2/2}}{x^4}$；\n2. 讨论实参数 $k$ 取不同值时，方程 $x^3 - 3x + k = 0$ 的实根个数。",
+          "solution": ""
+        },
+        {
+          "id": "S11",
+          "source": "Stage 2 拔高专题",
+          "module": "M5",
+          "title": "平面束法与异面直线距离（12 分）",
+          "points": 12,
+          "statement": "1. 利用平面束求过直线 $L: \\begin{cases} x + y - z - 1 = 0, \\\\ x - y + z + 1 = 0 \\end{cases}$ 且与平面 $\\pi_0: 2x + y + z = 0$ 垂直的平面方程；\n2. 求两异面直线 $L_1: \\frac{x}{1} = \\frac{y}{1} = \\frac{z}{0}$ 与 $L_2: \\frac{x - 1}{0} = \\frac{y}{1} = \\frac{z - 1}{1}$ 之间的距离 $d$。",
+          "solution": ""
+        },
+        {
+          "id": "S12",
+          "source": "Stage 2 拔高专题",
+          "module": "M5",
+          "title": "两曲面交线切线法平面与螺旋线弧长（12 分）",
+          "points": 12,
+          "statement": "1. 求空间曲线 $\\Gamma: \\begin{cases} x^2 + y^2 + z^2 = 6, \\\\ x + y + z = 0 \\end{cases}$ 在点 $M_0(1, -2, 1)$ 处的切线方程与法平面方程；\n2. 求圆柱螺旋线 $\\mathbf{r}(t) = (\\cos t, \\sin t, t)$ 从 $t = 0$ 到 $t = 2\\pi$ 一段的弧长 $s$。",
+          "solution": ""
+        },
+        {
+          "id": "S13",
+          "source": "Stage 2 拔高专题",
+          "module": "M6",
+          "title": "$\\varepsilon-\\delta$ 严格证明与高次路径法（12 分）",
+          "points": 12,
+          "statement": "1. 用 $\\varepsilon-\\delta$ 定义证明：$\\displaystyle \\lim_{(x,y)\\to(1,2)} (x^2 + 2y) = 5$；\n2. 证明二重极限 $\\displaystyle \\lim_{(x,y)\\to(0,0)} \\frac{x^3 y}{x^6 + y^2}$ 不存在。",
+          "solution": ""
+        },
+        {
+          "id": "S14",
+          "source": "Stage 2 拔高专题",
+          "module": "M6",
+          "title": "全面极限存在但累次极限不存在的反例分析（10 分）",
+          "points": 10,
+          "statement": "设二元函数\n$$f(x, y) = \\begin{cases} (x + y)\\sin\\dfrac{1}{x}, & x \\ne 0, \\\\[6pt] 0, & x = 0. \\end{cases}$$\n1. 证明全面极限 $\\displaystyle \\lim_{(x,y)\\to(0,0)} f(x, y) = 0$；\n2. 讨论累次极限 $\\displaystyle \\lim_{y\\to 0}\\lim_{x\\to 0} f(x, y)$ 是否存在，并说明理由。",
+          "solution": ""
+        },
+        {
+          "id": "S15",
+          "source": "Stage 2 拔高专题",
+          "module": "M6",
+          "title": "分段函数连续性与有界闭区域连续函数性质（12 分）",
+          "points": 12,
+          "statement": "1. 讨论函数 $f(x, y) = \\begin{cases} \\dfrac{x^2 y^2}{x^4 + y^4}, & (x, y) \\ne (0, 0), \\\\[6pt] 0, & (x, y) = (0, 0) \\end{cases}$ 在 $\\mathbb{R}^2$ 上何处连续；\n2. 证明：若 $f(x, y)$ 在有界闭区域 $\\overline{D}$ 上连续，且对一切 $(x, y)\\in \\overline{D}$ 均有 $f(x, y) > 0$，则必存在常数 $m > 0$，使得对一切 $(x, y)\\in \\overline{D}$ 都有 $f(x, y) \\ge m$。",
           "solution": ""
         }
       ],
