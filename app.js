@@ -13,6 +13,7 @@
   let isRestoringNav = false;
   const NOTES_CACHE = {};
   const GRADING_CACHE = {};
+  const REMOTE_GRADED_IDS = { am: new Set(), la: new Set() };
   const STATIC_LS_KEY = "aa_static_progress_v1";
   const TAB_DIRTY = { home: true, overview: true, daily: true, practice: true, grading: true };
   let lastSessionNotesKey = "";
@@ -205,6 +206,98 @@
 
   function curSubj() {
     return STATE.subjects[activeSubject] || STATE.subjects.am;
+  }
+
+  function applyRemoteProgress(remote) {
+    if (!remote || !STATE) return;
+    ["am", "la"].forEach(sid => {
+      const S = STATE.subjects?.[sid];
+      const rp = remote.subjects?.[sid];
+      if (!S || !rp) return;
+      if (rp.schedule_checks && typeof rp.schedule_checks === "object") {
+        S.progress.schedule_checks = { ...(S.progress.schedule_checks || {}), ...rp.schedule_checks };
+        S.schedule.forEach(d => {
+          if (d.date in rp.schedule_checks) d.checked = Boolean(rp.schedule_checks[d.date]);
+        });
+      }
+      if (Array.isArray(rp.graded_ids)) {
+        if (!REMOTE_GRADED_IDS[sid]) REMOTE_GRADED_IDS[sid] = new Set();
+        rp.graded_ids.forEach(id => REMOTE_GRADED_IDS[sid].add(id));
+      }
+    });
+  }
+
+  async function syncProgressToGitHub(label) {
+    if (!STATE) return;
+    const cfg = loadAiSettings();
+    if (!cfg.ghToken || !cfg.ghToken.trim()) return;
+
+    const repo = (cfg.ghRepo || "Richard1037/academic-atelier").trim();
+    const apiPath = `https://api.github.com/repos/${repo}/contents/data/progress.json`;
+    const headers = {
+      Authorization: `Bearer ${cfg.ghToken.trim()}`,
+      Accept: "application/vnd.github+json",
+      "Content-Type": "application/json",
+    };
+
+    try {
+      let sha = null;
+      let remoteProg = null;
+      const getRes = await fetch(apiPath, { headers, cache: "no-store" });
+      if (getRes.ok) {
+        const meta = await getRes.json();
+        sha = meta.sha;
+        remoteProg = JSON.parse(base64ToUtf8(meta.content));
+      } else if (getRes.status !== 404) {
+        throw new Error(`GitHub GET ${getRes.status}`);
+      }
+
+      const localGrades = loadAiGrades();
+      const subjects = {};
+      ["am", "la"].forEach(sid => {
+        const S = STATE.subjects?.[sid];
+        const rSubj = remoteProg?.subjects?.[sid] || {};
+        const mergedChecks = {
+          ...(rSubj.schedule_checks || {}),
+          ...(S?.progress?.schedule_checks || {}),
+        };
+        const idSet = new Set([
+          ...(Array.isArray(rSubj.graded_ids) ? rSubj.graded_ids : []),
+          ...Array.from(REMOTE_GRADED_IDS[sid] || []),
+          ...Object.keys(localGrades[sid] || {}),
+        ]);
+        REMOTE_GRADED_IDS[sid] = idSet;
+        subjects[sid] = {
+          schedule_checks: mergedChecks,
+          graded_ids: Array.from(idSet),
+        };
+      });
+
+      const payloadJson = JSON.stringify({
+        updated_at: new Date().toISOString(),
+        subjects,
+      }, null, 2);
+
+      const putBody = {
+        message: `chore(progress): sync day completion (${label})`,
+        content: utf8ToBase64(payloadJson),
+      };
+      if (sha) putBody.sha = sha;
+
+      const putRes = await fetch(apiPath, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify(putBody),
+      });
+      if (!putRes.ok) {
+        const errTxt = await putRes.text().catch(() => "");
+        throw new Error(`GitHub PUT ${putRes.status}: ${errTxt.slice(0, 120)}`);
+      }
+      showToast("✓ 当日进度已同步至 GitHub（多端可见）");
+    } catch (err) {
+      console.warn("Progress sync failed:", err);
+      showToast(`进度仅存本地，同步 GitHub 失败：${err.message}`);
+    }
   }
 
   function applyStaticProgressOverlay() {
@@ -964,6 +1057,7 @@
         }
       }
       showToast(`🎉 ${S.short_name} ${completedDates.join("、")} 全部题目已批改，已自动标记完成！`);
+      syncProgressToGitHub(`${subjId} ${completedDates.join(",")}`);
     }
     return completedDates;
   }
@@ -1136,6 +1230,13 @@
     container.innerHTML = list.length ? list.map(p => {
       const note = pNotes[p.id] || "";
       const cached = grades[p.id];
+      const remoteGraded = Boolean(REMOTE_GRADED_IDS[S.id]?.has(p.id));
+      let badgeHtml = "";
+      if (cached) {
+        badgeHtml = `<span class="badge ${cached.synced ? "ok" : "warn"} ai-cached-badge">${cached.synced ? "✓ 已批改 · 已同步 GitHub" : "✓ 已批改 · 仅本地未同步"}</span>`;
+      } else if (remoteGraded) {
+        badgeHtml = `<span class="badge ok ai-cached-badge">✓ 已批改 · 已同步 GitHub</span>`;
+      }
       return `
         <article class="prob-card" data-id="${p.id}">
           <div class="prob-head">
@@ -1150,7 +1251,7 @@
           <div class="prob-ai-bar">
             <div class="prob-ai-bar-left">
               <button type="button" class="btn btn-ghost btn-xs btn-ai-toggle" data-id="${p.id}">✨ AI 批改</button>
-              ${cached ? `<span class="badge ${cached.synced ? "ok" : "warn"} ai-cached-badge">${cached.synced ? "✓ 已批改 · 已同步 GitHub" : "✓ 已批改 · 仅本地未同步"}</span>` : ""}
+              ${badgeHtml}
             </div>
           </div>
           <div class="prob-ai-panel" data-panel-id="${p.id}" hidden></div>
@@ -1460,6 +1561,7 @@
 
   window.toggleSessionCheck = async (subjId, dateKey, nextVal) => {
     await saveProgress(subjId, { schedule_checks: { [dateKey]: nextVal } }, `${enName(subjId)} ${dateKey} ${nextVal ? "checked" : "unchecked"}`);
+    if (nextVal === true) syncProgressToGitHub(`${subjId} ${dateKey}`);
     markAllTabsDirty();
     renderGlobalExamStrip();
     await renderStudySession();
@@ -1782,6 +1884,7 @@
 
   window.toggleHomeCheck = async (sid, dateKey, nextVal) => {
     await saveProgress(sid, { schedule_checks: { [dateKey]: nextVal } }, `${enName(sid)} ${dateKey} ${nextVal ? "checked" : "unchecked"}`);
+    if (nextVal === true) syncProgressToGitHub(`${sid} ${dateKey}`);
     renderAll();
   };
 
@@ -1932,7 +2035,8 @@
     tbody.querySelectorAll(".chk-box").forEach(cb => {
       cb.addEventListener("change", async () => {
         const dt = cb.dataset.date;
-        await saveProgress(activeSubject, { schedule_checks: { [dt]: cb.checked } }, `${S.short_name} ${dt} 已同步保存`);
+        await saveProgress(activeSubject, { schedule_checks: { [dt]: cb.checked } }, `${S.short_name} ${dt} 已保存`);
+        if (cb.checked === true) syncProgressToGitHub(`${activeSubject} ${dt}`);
         renderAll();
       });
     });
@@ -2208,6 +2312,10 @@
       STATE = await apiGet("./data/state.json");
       const now = new Date();
       STATE.today = `${String(now.getMonth() + 1).padStart(2, "0")}/${String(now.getDate()).padStart(2, "0")}`;
+      try {
+        const remoteProg = await apiGet("./data/progress.json");
+        applyRemoteProgress(remoteProg);
+      } catch {}
       applyStaticProgressOverlay();
     }
     if (STATE.english) {
