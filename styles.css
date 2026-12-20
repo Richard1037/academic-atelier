@@ -1707,3 +1707,61 @@ body {
   line-height: 1.55;
   color: var(--text-muted);
 }
+
+.session-pitfalls-box {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  border-left: 4px solid #d97706;
+}
+[data-theme="dark"] .session-pitfalls-box {
+  background: rgba(245, 158, 11, 0.11);
+  border-color: rgba(245, 158, 11, 0.28);
+  border-left-color: #f59e0b;
+}
+.pitfalls-head {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+.pitfalls-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--text);
+}
+.pitfall-mod {
+  font-size: 11px;
+  vertical-align: middle;
+}
+.session-grading-body {
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+.session-grading-body h3 {
+  margin-top: 6px;
+  margin-bottom: 8px;
+  font-size: 15.5px;
+}
+.session-grading-body blockquote {
+  margin: 8px 0 12px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--surface);
+  border-left: 3px solid var(--accent);
+  color: var(--text);
+}
+.session-grading-body hr {
+  margin: 18px 0;
+  border: none;
+  border-top: 1px dashed var(--border-hover);
+}

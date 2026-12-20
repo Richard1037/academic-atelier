@@ -1105,6 +1105,16 @@
       if (Number(m[1]) <= 6) mods.add(`M${m[1]}`);
     }
     if (subjId === "la" && mods.size === 0) {
+      const partMap = { A: "M1", B: "M2", C: "M3", D: "M4", E: "M5" };
+      const partRe = /Part\s+([A-E])(?:\s*[–\-~]\s*(?:Part\s*)?([A-E]))?/gi;
+      while ((m = partRe.exec(task)) !== null) {
+        const a = m[1].toUpperCase().charCodeAt(0);
+        const b = m[2] ? m[2].toUpperCase().charCodeAt(0) : a;
+        for (let c = Math.min(a, b); c <= Math.max(a, b); c++) {
+          const ch = String.fromCharCode(c);
+          if (partMap[ch]) mods.add(partMap[ch]);
+        }
+      }
       const lecRe = /L(\d+)/g;
       while ((m = lecRe.exec(task)) !== null) {
         const n = Number(m[1]);
@@ -1567,6 +1577,98 @@
     await renderStudySession();
   };
 
+  const EXAM_PITFALLS = {
+    la: {
+      M1: [
+        "**初等行变换不保列空间 $C(A)$**：行变换只保行空间 $C(A^\\top)$ 与零空间 $N(A)$；求 $C(A)$ 的基必须回到**原矩阵 $A$ 的主元列**，严禁直接抄 RREF 的列。",
+        "**RREF 化到底与乘子符号**：主元上方必须全清零且主元化为 $1$；写 $PA=LU$ 时注意 $L$ 存的是消元乘子的**相反数**（或直接验证 $LU=PA$）。",
+      ],
+      M2: [
+        "**含参方程组穷尽临界值**：让主元或行列式为 $0$ 的参数值必须逐一单独讨论，区分唯一解、无解、无穷多解（通解 $=$ 特解 $+$ 齐次基础解系）。",
+        "**秩证明核心跳板**：证 $r(A^\\top A)=r(A)$ 走 $N(A^\\top A)=N(A)$（左乘 $x^\\top$ 得 $\\|Ax\\|^2=0 \\Rightarrow Ax=0$）；自由变量回代别漏移项变号。",
+      ],
+      M3: [
+        "**仅 $P^2=P$ 不能推正交补**：$P^2=P$（斜投影）只能推直和 $\\mathbb{R}^n=C(P)\\oplus N(P)$ 与 $\\mathrm{tr}(P)=r(P)$；必须同时有 **$P^\\top=P$** 才得正交补 $C(P)\\perp N(P)$。",
+        "**最小二乘与投影降维顺序**：求 $p$ 或 $\\hat{x}$ 先算小向量 $A^\\top b$ 再左乘 $(A^\\top A)^{-1}$，勿先拼大矩阵 $P$；含截距直线拟合的残差和必为 $0$，残差平方和可用 $\\|e\\|^2=\\|b\\|^2-\\hat{x}^\\top(A^\\top b)$ 验算。",
+        "**$A=QR$ 零乘法抄 $R$**：$r_{ii}=\\|q_i'\\|$，$r_{ij}=\\langle\\hat{q}_i,a_j\\rangle$ 即 Gram-Schmidt 过程已算出的投影系数，免乘 $Q^\\top A$ 防抄漏负号。",
+      ],
+      M4: [
+        "**行变换不保矩阵相等**：行列式计算中严禁写 `A = (变换后矩阵)`，全程写 `|A| =`；倍加不变、换行反号、某行提公因子 $k$。",
+        "**分块行列式交换前提**：$\\det\\begin{pmatrix}P&Q\\\\R&S\\end{pmatrix}=\\det(PS-RQ)$ **仅在 $PR=RP$ 或 $PQ=QP$ 时成立**；一般情况必须用 Schur 补 $\\det(P)\\det(S-RP^{-1}Q)$。",
+        "**Sylvester 恒等式看清加减号**：证 $\\det(I_m+AB)=\\det(I_n+BA)$ 若构造 $\\begin{pmatrix}I_m&A\\\\B&I_n\\end{pmatrix}$ 得出的是减号，必须补收尾「将 $A$ 替换为 $-A$」。",
+      ],
+      M5: [
+        "**特征多项式禁写 `= 0`**：$f_A(\\lambda)=|\\lambda I-A|$ 是多项式恒等式；算 $\\lambda I-A$ 时非对角元别漏负号；相似矩阵须写「特征值（含代数重数）相同」。",
+        "**$AM$ vs $GM$ 与实对称规范**：可对角化判定须显式对比 $AM(\\lambda)$ 与 $GM(\\lambda)$（单特征值自动 $GM=AM=1$ 免算）；实对称阵重特征值必须先在特征子空间内正交化再单位化，别漏写谱分解 $A=\\sum\\lambda_i q_i q_i^\\top$。",
+        "**半正定反例陷阱**：顺序主子式 $\\ge 0$ 对半正定**不充分**（反例 $\\mathrm{diag}(0,-1)$），须用特征值 $\\ge 0$ 或配方法 $x^\\top Ax\\ge 0$；题干专门点名讨论的参数值通常是 $|A_n|=0$ 的临界点信号。",
+      ],
+    },
+    am: {
+      ALL: [
+        "**极限与泰勒**：洛必达前必查 `0/0` 或 `∞/∞` 且分母导数非零；泰勒展开到「首次不抵消的最低阶」，勿漏佩亚诺余项 $o(x^n)$。",
+        "**积分与微分方程**：变限积分求导别漏外层链式法则；定积分换元必同步换上下限；微分方程通解别漏常数 $C$，特征根重根特解别忘乘 $x^k$。",
+      ],
+    },
+  };
+
+  function sliceGradingByModules(md, S, modules) {
+    if (!md || !md.trim()) return { markdown: "", count: 0, matchedIds: [] };
+    const lines = String(md).replace(/\r\n/g, "\n").split("\n");
+    const blocks = [];
+    let cur = null;
+    for (const line of lines) {
+      const hm = line.match(/^###\s+([TS]\d+)\b/);
+      if (hm) {
+        if (cur) blocks.push(cur);
+        cur = { id: hm[1], lines: [line] };
+      } else if (/^##\s+/.test(line) || (/^---\s*$/.test(line) && cur)) {
+        if (cur) {
+          blocks.push(cur);
+          cur = null;
+        }
+      } else if (cur) {
+        cur.lines.push(line);
+      }
+    }
+    if (cur) blocks.push(cur);
+
+    if (!modules || modules.length === 0) {
+      return { markdown: md.trim(), count: blocks.length, matchedIds: blocks.map(b => b.id) };
+    }
+    const allowedIds = new Set(
+      (S.problems || []).filter(p => modules.includes(p.module)).map(p => p.id)
+    );
+    const matched = blocks.filter(b => allowedIds.has(b.id));
+    if (matched.length === 0) {
+      return { markdown: "", count: 0, matchedIds: [] };
+    }
+    return {
+      markdown: matched.map(b => b.lines.join("\n").trim()).join("\n\n---\n\n"),
+      count: matched.length,
+      matchedIds: matched.map(b => b.id),
+    };
+  }
+
+  function buildPitfallsHtml(subjId, modules) {
+    const map = EXAM_PITFALLS[subjId] || {};
+    const keys = modules && modules.length > 0
+      ? modules.filter(m => Array.isArray(map[m]))
+      : Object.keys(map);
+    const tips = keys.length > 0
+      ? keys.flatMap(k => map[k].map(t => ({ mod: k, text: t })))
+      : (map.ALL ? map.ALL.map(t => ({ mod: "", text: t })) : []);
+    if (tips.length === 0) return "";
+    const itemsHtml = tips.map(it =>
+      `<li>${it.mod && it.mod !== "ALL" ? `<span class="badge muted pitfall-mod">${escapeHtml(it.mod)}</span> ` : ""}${renderMd(it.text).replace(/^<p>|<\/p>$/g, "")}</li>`
+    ).join("");
+    return `
+      <div class="session-pitfalls-box math-content">
+        <div class="pitfalls-head">⚠️ 考场针对性避坑提示（防非知识性丢分）</div>
+        <ul class="pitfalls-list">${itemsHtml}</ul>
+      </div>
+    `;
+  }
+
   async function renderStudySession() {
     if (!sessionState || !STATE) return;
     const { subjId, date } = sessionState;
@@ -1622,30 +1724,35 @@
     }
 
     const pIds = extractDayProblemIds(subjId, day);
-    const pStatus = S.progress.problem_status || {};
-    const pNotes = S.progress.problem_notes || {};
+    const isReviewDay = pIds.length === 0 && /错题|复盘/.test(day.task);
     const probContainer = $("#sessionProblemsList");
-    const probsKey = `${subjId}:${day.date}:${pIds.join(",")}:${/错题/.test(day.task) ? Object.keys(pNotes).length : 0}`;
+    let gradingMd = "";
+    if (isReviewDay) {
+      gradingMd = await getSubjectGrading(subjId);
+    }
+    const probsKey = `${subjId}:${day.date}:${pIds.join(",")}:${isReviewDay ? `${modules.join(",")}:${gradingMd.length}` : 0}`;
     if (probsKey !== lastSessionProbsKey) {
       if (pIds.length > 0) {
         const list = S.problems.filter(p => pIds.includes(p.id));
         $("#sessionProbTitle").textContent = `Assigned Practice (${pIds[0]}${pIds.length > 1 ? `–${pIds[pIds.length - 1]}` : ""})`;
         $("#sessionProbSub").textContent = `${list.length} problems scheduled for ${day.date}`;
         renderProblemCards(probContainer, S, list);
-      } else if (/错题/.test(day.task)) {
-        const weaks = S.problems.filter(p => ["wrong", "review"].includes(pStatus[p.id]));
-        $("#sessionProbTitle").textContent = `Error & Review Queue (${weaks.length})`;
-        $("#sessionProbSub").textContent = "All problems marked as Error Log or Review";
-        if (weaks.length) {
-          renderProblemCards(probContainer, S, weaks);
-        } else {
-          probContainer.innerHTML = `
+      } else if (isReviewDay) {
+        const sliced = sliceGradingByModules(gradingMd, S, modules);
+        const modLabel = modules.length ? modules.join(" / ") : "全部";
+        $("#sessionProbTitle").textContent = `错题复盘 · 判卷要点 (${modLabel} · ${sliced.count} 题)`;
+        $("#sessionProbSub").textContent = "来自 grading_notes.md（含完整题面、错因、推荐算法与考场避坑提示）";
+        const pitfallsHtml = buildPitfallsHtml(subjId, modules);
+        const gradingHtml = sliced.markdown
+          ? `<div class="session-grading-body grading-body math-content">${renderMd(sliced.markdown)}</div>`
+          : `
             <div class="session-empty-cta">
-              <span>No problems currently marked as Error or Review — great job!</span>
-              <button type="button" class="btn btn-ghost btn-sm" onclick="enterSubject('${subjId}', 'practice')">Browse All Problems →</button>
+              <span>当前模块（${escapeHtml(modLabel)}）暂无已同步到线上 <code>grading_${escapeHtml(subjId)}.json</code> 的判卷记录。</span>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="enterSubject('${subjId}', 'grading')">查看全部判卷要点 →</button>
             </div>
           `;
-        }
+        probContainer.innerHTML = pitfallsHtml + gradingHtml;
+        typesetMath(probContainer);
       } else {
         $("#sessionProbTitle").textContent = "Practice Workbench";
         $("#sessionProbSub").textContent = "No fixed diagnostic problem range assigned for this session";
