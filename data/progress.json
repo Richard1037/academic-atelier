@@ -1,8 +1,17 @@
 {
-  "updated_at": "2026-12-19T12:14:46.399878Z",
+  "updated_at": "2026-12-20T08:24:08.638Z",
   "subjects": {
     "am": {
-      "schedule_checks": {},
+      "schedule_checks": {
+        "12/11": true,
+        "12/12": true,
+        "12/13": true,
+        "12/14": true,
+        "12/15": true,
+        "12/16": true,
+        "12/17": true,
+        "12/18": true
+      },
       "graded_ids": [
         "T8",
         "T7",
@@ -13,14 +22,24 @@
         "T11",
         "T3",
         "T2",
-        "T1"
+        "T1",
+        "T17",
+        "T18"
       ]
     },
     "la": {
       "schedule_checks": {
         "12/08": true,
         "12/09": true,
-        "12/10": true
+        "12/10": true,
+        "12/11": true,
+        "12/12": true,
+        "12/13": true,
+        "12/14": true,
+        "12/15": true,
+        "12/16": true,
+        "12/17": true,
+        "12/18": true
       },
       "graded_ids": [
         "T15",
@@ -33,7 +52,10 @@
         "T13",
         "T6",
         "T5",
-        "T4"
+        "T4",
+        "T1",
+        "T2",
+        "T3"
       ]
     }
   }
