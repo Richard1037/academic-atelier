@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-27T09:32:54.100Z",
+  "updated_at": "2026-12-27T09:48:58.073Z",
   "subjects": {
     "am": {
       "schedule_checks": {
@@ -14,7 +14,8 @@
         "12/19": true,
         "12/20": true,
         "12/21": true,
-        "12/22": true
+        "12/22": true,
+        "12/23": true
       },
       "graded_ids": [
         "T8",
