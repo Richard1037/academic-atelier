@@ -378,18 +378,43 @@ def parse_problems(subj_id):
 
 
 def scan_la_slides():
-    slides = []
+    slides_by_lec = {}
     module_map = [(1, 12, "M1"), (13, 15, "M2"), (16, 19, "M3"), (20, 23, "M4"), (24, 35, "M5")]
+
+    # Primary: unified linear-algebra/slide/ directory
+    slide_dir = os.path.join(LA_ROOT_DIR, "slide")
+    if os.path.isdir(slide_dir):
+        for pdf in sorted(glob.glob(os.path.join(slide_dir, "*slide*.pdf"))):
+            base = os.path.basename(pdf)
+            m = re.search(r"(\d+)", base)
+            if not m:
+                continue
+            i = int(m.group(1))
+            mod = next((m_id for a, b, m_id in module_map if a <= i <= b), "M5")
+            rel = os.path.relpath(pdf, LA_ROOT_DIR).replace("\\", "/")
+            slides_by_lec[i] = {
+                "key": f"L{i}",
+                "label": f"第 {i} 讲",
+                "lecture": i,
+                "module": mod,
+                "name": base,
+                "relpath": rel,
+                "type": "pdf",
+            }
+
+    # Fallback: legacy numbered folders (and 1/1.md)
     for i in range(1, 36):
+        if i in slides_by_lec:
+            continue
         folder = os.path.join(LA_ROOT_DIR, str(i))
         if not os.path.isdir(folder):
             continue
         pdfs = sorted(glob.glob(os.path.join(folder, "*slide*.pdf")))
         md_fallback = sorted(glob.glob(os.path.join(folder, "*.md")))
-        mod = next((m for a, b, m in module_map if a <= i <= b), "M5")
+        mod = next((m_id for a, b, m_id in module_map if a <= i <= b), "M5")
         if pdfs:
             rel = os.path.relpath(pdfs[0], LA_ROOT_DIR).replace("\\", "/")
-            slides.append({
+            slides_by_lec[i] = {
                 "key": f"L{i}",
                 "label": f"第 {i} 讲",
                 "lecture": i,
@@ -397,10 +422,10 @@ def scan_la_slides():
                 "name": os.path.basename(pdfs[0]),
                 "relpath": rel,
                 "type": "pdf",
-            })
+            }
         elif md_fallback and i == 1:
             rel = os.path.relpath(md_fallback[0], LA_ROOT_DIR).replace("\\", "/")
-            slides.append({
+            slides_by_lec[i] = {
                 "key": f"L{i}",
                 "label": f"第 {i} 讲",
                 "lecture": i,
@@ -408,8 +433,9 @@ def scan_la_slides():
                 "name": os.path.basename(md_fallback[0]),
                 "relpath": rel,
                 "type": "md",
-            })
-    return slides
+            }
+
+    return [slides_by_lec[k] for k in sorted(slides_by_lec)]
 
 
 def _am_module_for_sec(ch, sec):

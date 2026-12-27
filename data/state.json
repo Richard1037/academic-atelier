@@ -1,5 +1,5 @@
 {
-  "server_time": "2026-12-27 15:57:05",
+  "server_time": "2026-12-27 18:00:10",
   "today": "12/27",
   "exams": [
     {
@@ -1922,7 +1922,7 @@
           "lecture": 2,
           "module": "M1",
           "name": "la-02-slide.pdf",
-          "relpath": "2/la-02-slide.pdf",
+          "relpath": "slide/la-02-slide.pdf",
           "type": "pdf"
         },
         {
@@ -1931,7 +1931,7 @@
           "lecture": 3,
           "module": "M1",
           "name": "la-03-slide.pdf",
-          "relpath": "3/la-03-slide.pdf",
+          "relpath": "slide/la-03-slide.pdf",
           "type": "pdf"
         },
         {
@@ -1940,7 +1940,7 @@
           "lecture": 4,
           "module": "M1",
           "name": "la-04-slide.pdf",
-          "relpath": "4/la-04-slide.pdf",
+          "relpath": "slide/la-04-slide.pdf",
           "type": "pdf"
         },
         {
@@ -1949,7 +1949,7 @@
           "lecture": 5,
           "module": "M1",
           "name": "la-05-slide.pdf",
-          "relpath": "5/la-05-slide.pdf",
+          "relpath": "slide/la-05-slide.pdf",
           "type": "pdf"
         },
         {
@@ -1958,7 +1958,7 @@
           "lecture": 6,
           "module": "M1",
           "name": "la-06-slide.pdf",
-          "relpath": "6/la-06-slide.pdf",
+          "relpath": "slide/la-06-slide.pdf",
           "type": "pdf"
         },
         {
@@ -1967,7 +1967,7 @@
           "lecture": 7,
           "module": "M1",
           "name": "la-07-slide.pdf",
-          "relpath": "7/la-07-slide.pdf",
+          "relpath": "slide/la-07-slide.pdf",
           "type": "pdf"
         },
         {
@@ -1976,7 +1976,7 @@
           "lecture": 8,
           "module": "M1",
           "name": "la-08-slide.pdf",
-          "relpath": "8/la-08-slide.pdf",
+          "relpath": "slide/la-08-slide.pdf",
           "type": "pdf"
         },
         {
@@ -1985,7 +1985,7 @@
           "lecture": 9,
           "module": "M1",
           "name": "la-09-slide.pdf",
-          "relpath": "9/la-09-slide.pdf",
+          "relpath": "slide/la-09-slide.pdf",
           "type": "pdf"
         },
         {
@@ -1994,7 +1994,7 @@
           "lecture": 10,
           "module": "M1",
           "name": "la-10-slide.pdf",
-          "relpath": "10/la-10-slide.pdf",
+          "relpath": "slide/la-10-slide.pdf",
           "type": "pdf"
         },
         {
@@ -2003,7 +2003,7 @@
           "lecture": 11,
           "module": "M1",
           "name": "la-11-slide.pdf",
-          "relpath": "11/la-11-slide.pdf",
+          "relpath": "slide/la-11-slide.pdf",
           "type": "pdf"
         },
         {
@@ -2012,7 +2012,7 @@
           "lecture": 12,
           "module": "M1",
           "name": "la-12-slide.pdf",
-          "relpath": "12/la-12-slide.pdf",
+          "relpath": "slide/la-12-slide.pdf",
           "type": "pdf"
         },
         {
@@ -2021,7 +2021,7 @@
           "lecture": 13,
           "module": "M2",
           "name": "la-13-slide.pdf",
-          "relpath": "13/la-13-slide.pdf",
+          "relpath": "slide/la-13-slide.pdf",
           "type": "pdf"
         },
         {
@@ -2030,7 +2030,7 @@
           "lecture": 14,
           "module": "M2",
           "name": "la-14-slide.pdf",
-          "relpath": "14/la-14-slide.pdf",
+          "relpath": "slide/la-14-slide.pdf",
           "type": "pdf"
         },
         {
@@ -2039,7 +2039,7 @@
           "lecture": 15,
           "module": "M2",
           "name": "la-15-slide.pdf",
-          "relpath": "15/la-15-slide.pdf",
+          "relpath": "slide/la-15-slide.pdf",
           "type": "pdf"
         },
         {
@@ -2048,7 +2048,7 @@
           "lecture": 16,
           "module": "M3",
           "name": "la-16-slide.pdf",
-          "relpath": "16/la-16-slide.pdf",
+          "relpath": "slide/la-16-slide.pdf",
           "type": "pdf"
         },
         {
@@ -2057,7 +2057,7 @@
           "lecture": 17,
           "module": "M3",
           "name": "la-17-slide.pdf",
-          "relpath": "17/la-17-slide.pdf",
+          "relpath": "slide/la-17-slide.pdf",
           "type": "pdf"
         },
         {
@@ -2066,7 +2066,7 @@
           "lecture": 18,
           "module": "M3",
           "name": "la-18-slide.pdf",
-          "relpath": "18/la-18-slide.pdf",
+          "relpath": "slide/la-18-slide.pdf",
           "type": "pdf"
         },
         {
@@ -2075,7 +2075,7 @@
           "lecture": 19,
           "module": "M3",
           "name": "la-19-slide.pdf",
-          "relpath": "19/la-19-slide.pdf",
+          "relpath": "slide/la-19-slide.pdf",
           "type": "pdf"
         },
         {
@@ -2084,7 +2084,7 @@
           "lecture": 20,
           "module": "M4",
           "name": "la-20-slide.pdf",
-          "relpath": "20/la-20-slide.pdf",
+          "relpath": "slide/la-20-slide.pdf",
           "type": "pdf"
         },
         {
@@ -2093,7 +2093,7 @@
           "lecture": 21,
           "module": "M4",
           "name": "la-21-slide.pdf",
-          "relpath": "21/la-21-slide.pdf",
+          "relpath": "slide/la-21-slide.pdf",
           "type": "pdf"
         },
         {
@@ -2102,7 +2102,7 @@
           "lecture": 22,
           "module": "M4",
           "name": "la-22-slide.pdf",
-          "relpath": "22/la-22-slide.pdf",
+          "relpath": "slide/la-22-slide.pdf",
           "type": "pdf"
         },
         {
@@ -2111,7 +2111,7 @@
           "lecture": 23,
           "module": "M4",
           "name": "la-23-slide.pdf",
-          "relpath": "23/la-23-slide.pdf",
+          "relpath": "slide/la-23-slide.pdf",
           "type": "pdf"
         },
         {
@@ -2120,7 +2120,7 @@
           "lecture": 24,
           "module": "M5",
           "name": "la-24-slide.pdf",
-          "relpath": "24/la-24-slide.pdf",
+          "relpath": "slide/la-24-slide.pdf",
           "type": "pdf"
         },
         {
@@ -2129,7 +2129,7 @@
           "lecture": 25,
           "module": "M5",
           "name": "la-25-slide.pdf",
-          "relpath": "25/la-25-slide.pdf",
+          "relpath": "slide/la-25-slide.pdf",
           "type": "pdf"
         },
         {
@@ -2138,7 +2138,7 @@
           "lecture": 26,
           "module": "M5",
           "name": "la-26-slide.pdf",
-          "relpath": "26/la-26-slide.pdf",
+          "relpath": "slide/la-26-slide.pdf",
           "type": "pdf"
         },
         {
@@ -2147,7 +2147,7 @@
           "lecture": 27,
           "module": "M5",
           "name": "la-27-slide.pdf",
-          "relpath": "27/la-27-slide.pdf",
+          "relpath": "slide/la-27-slide.pdf",
           "type": "pdf"
         }
       ],
