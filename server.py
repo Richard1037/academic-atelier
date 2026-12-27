@@ -323,7 +323,7 @@ def parse_schedule(subj_id, subj_progress):
 
 
 def parse_problems(subj_id):
-    """解析指定科目的 practice_stage1.md 与 practice_stage2.md（网站端不展示答案解析）"""
+    """解析指定科目的 practice_stage1.md、practice_stage2.md 与 practice_past25.md（网站端不展示答案解析）"""
     final_dir = SUBJECTS_META[subj_id]["final_dir"]
     problems = []
 
@@ -351,7 +351,7 @@ def parse_problems(subj_id):
                 cur = None
                 current_module = pm.group(1)
                 continue
-            tm = re.match(r"^###\s+([TS]\d+)\s*·\s*(.+)$", ln)
+            tm = re.match(r"^###\s+([TSP]\d+)\s*·\s*(.+)$", ln)
             if tm:
                 flush()
                 tid = tm.group(1).strip()
@@ -373,6 +373,7 @@ def parse_problems(subj_id):
 
     load_file("practice_stage1.md", "Stage 1 诊断巩固")
     load_file("practice_stage2.md", "Stage 2 拔高专题")
+    load_file("practice_past25.md", "2025 期末真题")
     return problems
 
 

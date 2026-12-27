@@ -1068,7 +1068,7 @@
     if (!S || !day?.task) return [];
     const validIds = new Set((S.problems || []).map(p => p.id));
     const found = [];
-    const rangeRe = /\b([TS])(\d+)\s*[–\-~]\s*(?:[TS])?(\d+)/gi;
+    const rangeRe = /\b([TSP])(\d+)\s*[–\-~]\s*(?:[TSP])?(\d+)/gi;
     let m;
     while ((m = rangeRe.exec(day.task)) !== null) {
       const prefix = m[1].toUpperCase();
@@ -1081,7 +1081,7 @@
         }
       }
     }
-    const singleRe = /\b([TS])(\d+)\b/gi;
+    const singleRe = /\b([TSP])(\d+)\b/gi;
     while ((m = singleRe.exec(day.task)) !== null) {
       const id = `${m[1].toUpperCase()}${m[2]}`;
       if (validIds.has(id) && !found.includes(id)) found.push(id);
