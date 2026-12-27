@@ -9,6 +9,7 @@
   let wordpulseLoaded = false;
   let IS_STATIC = false;
   let pracIdFilter = null;
+  let hideDoneProbs = localStorage.getItem("fc26_hide_done_probs") !== "0";
   let sessionState = null;
   let isRestoringNav = false;
   const NOTES_CACHE = {};
@@ -2210,6 +2211,15 @@
     sel.value = Array.from(sel.options).some(o => o.value === prev) ? prev : "all";
   }
 
+  function isProblemDone(S, pid) {
+    if (!S || !pid) return false;
+    const grades = loadAiGrades()[S.id] || {};
+    if (grades[pid]) return true;
+    if (REMOTE_GRADED_IDS[S.id]?.has(pid)) return true;
+    const st = S.progress?.problem_status?.[pid];
+    return Boolean(st && st !== "todo");
+  }
+
   function renderProblems() {
     const S = curSubj();
     $("#practiceTitle").textContent = `${S.name} · 刷题与诊断工作台`;
@@ -2232,15 +2242,42 @@
       }
     }
 
-    const filtered = S.problems.filter(p => {
+    const hideBtn = $("#btnHideDoneProbs");
+    if (hideBtn) {
+      hideBtn.classList.toggle("active", hideDoneProbs);
+      hideBtn.setAttribute("aria-pressed", hideDoneProbs ? "true" : "false");
+    }
+
+    const modScoped = S.problems.filter(p => {
       if (hasSubset && !pracIdFilter.ids.includes(p.id)) return false;
       if (modF !== "all" && p.module !== modF) return false;
       return true;
     });
+    const doneInScope = modScoped.filter(p => isProblemDone(S, p.id)).length;
+    const applyHide = hideDoneProbs && !hasSubset;
+    const filtered = applyHide ? modScoped.filter(p => !isProblemDone(S, p.id)) : modScoped;
 
-    $("#practiceSummary").textContent = `当前显示 ${filtered.length} / ${S.problems.length} 题（做完后直接发 PDF 批改，要点同步到判卷速查）`;
+    if (applyHide) {
+      $("#practiceSummary").textContent = `当前显示 ${filtered.length} / ${S.problems.length} 题（已隐藏 ${doneInScope} 道已做题）`;
+    } else {
+      $("#practiceSummary").textContent = `当前显示 ${filtered.length} / ${S.problems.length} 题（含 ${doneInScope} 道已做题）`;
+    }
 
     const container = $("#problemsList");
+    if (filtered.length === 0 && applyHide && doneInScope > 0) {
+      container.innerHTML = `
+        <div class="grading-empty" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+          <span>当前筛选范围内的 ${doneInScope} 道题都已做完！</span>
+          <button type="button" class="btn btn-ghost btn-xs" id="btnShowAllProbsInline">显示全部题目</button>
+        </div>
+      `;
+      $("#btnShowAllProbsInline")?.addEventListener("click", () => {
+        hideDoneProbs = false;
+        localStorage.setItem("fc26_hide_done_probs", "0");
+        renderProblems();
+      });
+      return;
+    }
     renderProblemCards(container, S, filtered);
   }
 
@@ -2519,6 +2556,11 @@
     });
 
     $("#pracModFilter").addEventListener("change", () => { pracIdFilter = null; renderProblems(); replaceCurrentHistoryState(); });
+    $("#btnHideDoneProbs")?.addEventListener("click", () => {
+      hideDoneProbs = !hideDoneProbs;
+      localStorage.setItem("fc26_hide_done_probs", hideDoneProbs ? "1" : "0");
+      renderProblems();
+    });
 
     $("#btnToggleSessionNotes")?.addEventListener("click", () => {
       if (!sessionState) return;
