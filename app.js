@@ -2214,10 +2214,7 @@
   function isProblemDone(S, pid) {
     if (!S || !pid) return false;
     const grades = loadAiGrades()[S.id] || {};
-    if (grades[pid]) return true;
-    if (REMOTE_GRADED_IDS[S.id]?.has(pid)) return true;
-    const st = S.progress?.problem_status?.[pid];
-    return Boolean(st && st !== "todo");
+    return Boolean(grades[pid]) || Boolean(REMOTE_GRADED_IDS[S.id]?.has(pid));
   }
 
   function renderProblems() {
