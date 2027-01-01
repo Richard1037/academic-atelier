@@ -1039,7 +1039,7 @@
     S.schedule.forEach(day => {
       if (day.checked) return;
       const pIds = extractDayProblemIds(subjId, day);
-      if (pIds.length > 0 && pIds.includes(gradedProbId) && pIds.every(id => Boolean(gradedMap[id]))) {
+      if (pIds.length > 0 && pIds.includes(gradedProbId) && pIds.every(id => isProblemDone(S, id))) {
         scheduleChecks[day.date] = true;
         completedDates.push(day.date);
       }
@@ -1247,6 +1247,8 @@
         badgeHtml = `<span class="badge ${cached.synced ? "ok" : "warn"} ai-cached-badge">${cached.synced ? "✓ 已批改 · 已同步 GitHub" : "✓ 已批改 · 仅本地未同步"}</span>`;
       } else if (remoteGraded) {
         badgeHtml = `<span class="badge ok ai-cached-badge">✓ 已批改 · 已同步 GitHub</span>`;
+      } else if (isProblemDone(S, p.id)) {
+        badgeHtml = `<span class="badge ok ai-cached-badge">✓ 已人工批改</span>`;
       }
       return `
         <article class="prob-card" data-id="${p.id}">
@@ -2214,7 +2216,10 @@
   function isProblemDone(S, pid) {
     if (!S || !pid) return false;
     const grades = loadAiGrades()[S.id] || {};
-    return Boolean(grades[pid]) || Boolean(REMOTE_GRADED_IDS[S.id]?.has(pid));
+    if (Boolean(grades[pid]) || Boolean(REMOTE_GRADED_IDS[S.id]?.has(pid))) return true;
+    const note = (S.progress?.problem_notes?.[pid] || "").trim();
+    const status = S.progress?.problem_status?.[pid];
+    return Boolean(note) || Boolean(status && status !== "todo");
   }
 
   function renderProblems() {
