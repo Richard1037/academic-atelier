@@ -272,7 +272,7 @@ def parse_schedule(subj_id, subj_progress):
             else:
                 weekday = m.group(2) or ""
                 task = f"**上午**：{cols[1]}<br>**下午**：{cols[2]}<br>**晚间**：{cols[3]}"
-                materials = "真题 / 模拟卷 / 错题清零"
+                materials = "板块题型通关（practice_stage2.md）/ 错题复盘" if date_key != "01/04" else "notes_core.md 速查 / 防丢分清单"
                 budget = "6–8h" if date_key != "01/04" else "上午保温 + 14:00考试"
 
             lectures = []
@@ -372,7 +372,7 @@ def parse_problems(subj_id):
         flush()
 
     load_file("practice_stage1.md", "Stage 1 诊断巩固")
-    load_file("practice_stage2.md", "Stage 2 拔高专题")
+    load_file("practice_stage2.md", "Stage 2 板块题型通关" if subj_id == "la" else "Stage 2 拔高专题")
     load_file("practice_past25.md", "2025 期末真题")
     return problems
 

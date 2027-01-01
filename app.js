@@ -2085,7 +2085,7 @@
       $("#timelineLegend").innerHTML = `
         <span class="leg p1"><i></i>阶段一 1–1.5h (12/08–12/17)</span>
         <span class="leg p2"><i></i>阶段二 让路高数/英语 20–30m (12/18起)</span>
-        <span class="leg p3"><i></i>阶段三 全天冲刺 6–8h (12/31–01/04)</span>
+        <span class="leg p3"><i></i>阶段三 板块题型通关 (01/01–01/04)</span>
       `;
     }
 
@@ -2302,7 +2302,7 @@
       home: ["Study Overview", "Fall Term · Daily Focus & Exam Readiness"],
       overview: [`${subjEn} · Timeline`, `${S.exam.date} · ${S.exam.room} · Target ${S.target_score}`],
       daily: [`${subjEn} · Check-in & Slides`, `Bidirectional sync with study_schedule.md`],
-      practice: [`${subjEn} · Practice Workbench`, `Stage 1 Diagnostic Bank (${S.problems.length} problems)`],
+      practice: [`${subjEn} · Practice Workbench`, `Problem Bank · Stage 1 + Stage 2 (${S.problems.length} problems)`],
       grading: [`${subjEn} · Grading Notes`, `判卷要点、错因复盘与考场秒杀速查`],
       english: ["WordPulse · Academic English II", "12/29 08:00 · Room 1102 · Vocabulary Trainer"],
       politics: ["Politics · Exam Overview", "12/30 14:00 · Room 3103 · Sprint Cadence"],
