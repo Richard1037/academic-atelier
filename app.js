@@ -1025,6 +1025,8 @@
       updatedAt: new Date().toISOString(),
       synced: Boolean(syncRes?.synced),
     });
+    markAllTabsDirty();
+    updateNavPills();
     await maybeAutoCompleteDays(subjId, prob.id);
     return syncRes;
   }
@@ -1965,9 +1967,7 @@
       const totalD = S.schedule.length;
       const doneD = S.schedule.filter(d => d.checked).length;
       const totalP = S.problems.length;
-      const pSt = S.progress.problem_status || {};
-      const mast = S.problems.filter(p => pSt[p.id] === "mastered").length;
-      const weak = S.problems.filter(p => ["wrong", "review"].includes(pSt[p.id])).length;
+      const doneP = S.problems.filter(p => isProblemDone(S, p.id)).length;
       const pct = totalD ? Math.round((doneD / totalD) * 100) : 0;
       const fillCls = sid === "am" ? "accent" : "ok";
       return `
@@ -1975,7 +1975,7 @@
           <div class="kpi-label">${escapeHtml(meta.name)} · Check-in</div>
           <div class="kpi-val">${doneD} / ${totalD}</div>
           <div class="kpi-bar"><div class="kpi-fill ${fillCls}" style="width:${pct}%"></div></div>
-          <div class="kpi-hint">${mast}/${totalP} mastered · ${weak} review · Target ${S.target_score}</div>
+          <div class="kpi-hint">${doneP}/${totalP} completed · Target ${S.target_score}</div>
         </div>
       `;
     }).join("");
@@ -2016,10 +2016,7 @@
     const totalDays = S.schedule.length;
     const doneDays = S.schedule.filter(d => d.checked).length;
     const totalProbs = S.problems.length;
-    const pStatus = S.progress.problem_status || {};
-    const mastered = S.problems.filter(p => pStatus[p.id] === "mastered").length;
-    const review = S.problems.filter(p => pStatus[p.id] === "review").length;
-    const wrong = S.problems.filter(p => pStatus[p.id] === "wrong").length;
+    const doneProbs = S.problems.filter(p => isProblemDone(S, p.id)).length;
 
     const dailyPill = $("#navDailyPill");
     if (dailyPill) {
@@ -2028,8 +2025,8 @@
     }
     const pracPill = $("#navPracPill");
     if (pracPill) {
-      pracPill.textContent = `${mastered}/${totalProbs}`;
-      pracPill.title = `${S.short_name} 已掌握 ${mastered} / ${totalProbs} 题（待二刷 ${review} · 错题 ${wrong}）`;
+      pracPill.textContent = `${doneProbs}/${totalProbs}`;
+      pracPill.title = `${S.short_name} 已完成/已批改 ${doneProbs} / ${totalProbs} 题`;
     }
   }
 
@@ -2039,12 +2036,10 @@
     const totalDays = S.schedule.length;
     const doneDays = S.schedule.filter(d => d.checked).length;
     const totalProbs = S.problems.length;
-    const pStatus = S.progress.problem_status || {};
-    const mastered = S.problems.filter(p => pStatus[p.id] === "mastered").length;
-    const weakCount = S.problems.filter(p => ["wrong", "review"].includes(pStatus[p.id])).length;
+    const doneProbs = S.problems.filter(p => isProblemDone(S, p.id)).length;
 
     const dayPct = totalDays ? Math.round((doneDays / totalDays) * 100) : 0;
-    const pracPct = totalProbs ? Math.round((mastered / totalProbs) * 100) : 0;
+    const pracPct = totalProbs ? Math.round((doneProbs / totalProbs) * 100) : 0;
     const mockPct = Math.round((S.mocks.length / 3) * 100);
     const subjEn = enName(activeSubject);
 
@@ -2059,7 +2054,7 @@
         <div class="kpi-label">Concept &amp; Problem Mastery</div>
         <div class="kpi-val">${pracPct}%</div>
         <div class="kpi-bar"><div class="kpi-fill ok" style="width:${pracPct}%"></div></div>
-        <div class="kpi-hint">${mastered} / ${totalProbs} mastered · ${weakCount} review/errors</div>
+        <div class="kpi-hint">${doneProbs} / ${totalProbs} graded · ${totalProbs - doneProbs} remaining</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Sprint Mock Exams</div>
